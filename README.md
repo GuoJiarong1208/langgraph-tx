@@ -1,0 +1,38 @@
+# AgentOS 并发状态运行时
+
+AgentOS 为 LangGraph 节点提供共享状态快照、字段级版本追踪和乐观提交。节点在锁外执行，提交时协调器检测过期读取与并发写入，并对候选状态执行约束。项目支持内存与 SQLite WAL 两种共享状态后端。
+
+- [项目设计与四人分工](基于%20LangGraph%20的多智能体并发状态管理与增量恢复设计文档.md)
+- [A 模块实现与组员对接](docs/concurrency.md)
+
+## 安装和验收
+
+使用 Python 3.11 或更新版本。项目按设计固定 LangGraph 1.2.22。以下命令适用于 Windows PowerShell，首行的 `py` 也可用已安装的 Python 解释器替代。
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e '.[dev]'
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m agentos.demo
+```
+
+演示中的机票和酒店节点都读取 100 元预算，分支分别提议扣减 70 和 60。同步屏障确保两条分支基于同一版本生成修改。最终输出应包含一次 `committed` 和一次 `conflict`，余额为 30 或 40，版本为 1。运行演示和测试无需模型 API 或密钥。
+
+## 代码入口
+
+| 位置 | 用途 |
+| --- | --- |
+| `src/agentos/tracker.py` | 节点快照、读集和待提交操作 |
+| `src/agentos/coordinator.py` | 版本检查、合并、约束校验和提交结果 |
+| `src/agentos/store.py` | 内存锁与 SQLite 事务 |
+| `src/agentos/langgraph.py` | `StateGraph` 节点装饰器和修补回调 |
+| `src/agentos/demo.py` | 可独立运行的双分支预算演示 |
+
+## 推送到 GitHub
+
+在 GitHub 建立空仓库后，将下面的地址换成你的仓库地址。在 `agentos` 目录运行以下命令。
+
+```powershell
+git remote add origin https://github.com/YOUR_USERNAME/agentos.git
+git push -u origin main
+```

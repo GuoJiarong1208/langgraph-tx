@@ -1,0 +1,51 @@
+# A 模块实现与对接
+
+郭佳荣负责 `StateTracker`、`CommitCoordinator`、共享状态存储和 LangGraph 节点接入。其他成员可从 `agentos` 导入公开类型，从 [双分支示例](../src/agentos/demo.py) 开始联调。
+
+## 共享状态与事务
+
+1. `await coordinator.begin()` 取得同一时点的状态、字段版本和字段集合版本，返回本次尝试的 `StateTracker`。
+2. 通过 `tx[key]`、`tx.get(key)`、成员检查等操作读取快照。读取缺失字段记录为版本 `None`，枚举或计数字段会记录对字段集合的依赖。嵌套字段以顶层字段为版本单位。
+3. `tx.set(key, value)` 暂存绝对替换，`tx.add(key, delta)` 暂存数值增量。每个字段保留最后一次暂存操作，累计量应由调用方先合成再暂存。读操作始终返回基线快照，修改嵌套值后要调用 `set` 将它加入写集。状态值使用可序列化的 JSON 类型，数值须有限。
+4. `await coordinator.commit(tx)` 校验读集和写集的基线版本。盲写也比较基线版本。字段集合变化或写集外读依赖过期时直接返回冲突。仅写集内字段过期时，可交给已配置的合并器判断。两条成功路径均校验最新候选状态的业务约束。
+5. 提交成功后，已提交字段的版本各增加 1。初始字段版本为 0，新建字段首次提交后为 1。约束拒绝和冲突保留原状态与版本。每个 tracker 只能提交一次，修补时应重新 `begin()`。
+
+### 直接使用
+
+```python
+from agentos import CommitCoordinator, MemoryStore, SQLiteStore
+
+
+async def reserve_budget():
+    store = MemoryStore({"budget": 100})
+    coordinator = CommitCoordinator(store)
+    tx = await coordinator.begin()
+    if tx["budget"] >= 20:
+        tx.add("budget", -20)
+    return await coordinator.commit(tx)
+
+
+async def open_persistent_budget():
+    store = await SQLiteStore.open("agents.sqlite3", "run-001", {"budget": 100})
+    return CommitCoordinator(store)
+```
+
+`MemoryStore` 适用于同一 asyncio 事件循环内共享一个 store 的任务。SQLite 通过 `BEGIN IMMEDIATE` 在读取待校验的最新状态前取得写事务。值、版本和字段集合版本放在同一条数据库记录里，经一次事务一起发布。相同数据库路径与 `scope` 对应同一份共享状态，重开数据库会恢复已提交状态，`initial_state` 只在 scope 第一次创建时使用。SQLite 对同一数据库文件里的写入进行排序。两种后端都在节点推理结束后才进入提交临界区。约束和合并器应快速执行，实验要实测耗时。
+
+## LangGraph 接入
+
+设计稿原先提出从 `BaseChannel` 捕获读操作。实现采用节点入口注入只读快照代理，因为并发控制需要观测节点使用了哪些字段。节点使用 `@concurrent_node(coordinator)` 和 `current_tracker()` 读写业务数据。LangGraph 图状态保存编排数据与提交记录，下游节点通过 `coordinator.snapshot()` 读取该 scope 的最新业务状态。
+
+给图状态声明 `commits: Annotated[list[dict[str, Any]], operator.add]`，使并行节点的提交记录能在同一超步归约。装饰器允许用 `result_key` 为这组记录指定其他字段名。普通节点返回图状态更新字典或 `None`。只有提交成功才发布该节点返回的更新，提交结果始终进入记录。为每个独立实验运行使用新的存储 scope，并为同一 scope 的所有协调器使用一致的约束配置。初始化状态应满足业务约束。
+
+## 成员对接
+
+**熊雅琪（合并器与约束）**。将确定性合并函数传入 `CommitCoordinator(..., merger=merge)`。`MergeRequest` 提供 `base`、`current`、`read_set`、原始操作 `writes`、在基线上计算的 `proposed`，以及过期字段的 `changes`。`SetValue` 表示绝对替换，`AddValue` 表示相对于基线的增量。合并成功时返回与原写集字段一致的补丁，值是相对于最新状态解析后的绝对值。无法安全合并时返回 `None`。处理多字段提案时，合并器需要判断未变更字段上的提案是否仍依赖同一提案中已过期的字段。`constraints=[...]` 接收同步函数，每个函数检查整个候选状态，成立时返回 `None`，失败时返回简短原因。回调运行在提交临界区内，宜保持无副作用并避免网络、子进程和长时间测试。
+
+**程心妍（局部修补与工具暂存）**。`on_conflict` 接收 `(conflict, coordinator, graph_update, tool_results)`，在提交临界区释放后执行。`Conflict` 包含类型、原因、变更字段的旧值和新值及对应版本，以及本次拟写值。`current_version is None` 表示字段缺失，可与值为 `None` 区分。约束型冲突的 `proposed` 是实际被拒绝的候选补丁。工具层可调用 `current_tracker().remember_tool_result(call_id, result)` 缓存一次只读调用的 JSON 结果，修补回调会收到该节点缓存的副本。回调可利用缓存和节点积累的消息生成新方案，再调用 `begin/commit` 并返回最终 `CommitResult`。如果修补改变了需要发布的图数据，可同步修改 `graph_update`。工具的暂存与最终发布需由工具模块接入。SQLite 的原子提交覆盖本库的业务状态和字段版本。若工具也要写 SQLite 并共享原子边界，需要由两边集成到同一个数据库事务中。
+
+**崔可喻（评测）**。使用 `python -m agentos.demo` 验证确定性并发冲突。`CommitResult.status` 有 `committed`、`merged`、`conflict` 三种。`duration_ms` 测量一次 `commit` 的墙钟时间，包括存储等待和写入。节点记录附带 `node`，修补返回新结果时用 `initial_attempt` 保留首次冲突。修补总耗时、Token、全图吞吐量由评测端单独计量。测量不同策略时使用相同的初始业务状态和并发调度条件。
+
+## 持久化与恢复边界
+
+业务状态事务和 LangGraph checkpoint 分别保存。节点如果在 SQLite 提交后、写图 checkpoint 前中断，自动重放可能再次提交相同业务操作。需要跨进程自动重放时，应将业务操作标识和状态写入同一事务做去重。SQLite 正在提交时发生任务取消，也应先核对存储中的实际结果，再决定是否重试。修补租约、串行兜底和跨存储的工具写入属于后续模块联调。
