@@ -40,6 +40,8 @@ async def open_persistent_budget():
 
 ## 成员对接
 
+B 模块已有可直接注册的 `QuotaMerger`、`DictPathMerger`、`PythonASTMerger` 与数值约束，详见 [熊雅琪：合并器与业务约束](mergers.md)。
+
 **熊雅琪（合并器与约束）**。将确定性合并函数传入 `CommitCoordinator(..., merger=merge)`。`MergeRequest` 提供 `base`、`current`、`read_set`、原始操作 `writes`、在基线上计算的 `proposed`，以及过期字段的 `changes`。`SetValue` 表示绝对替换，`AddValue` 表示相对于基线的增量。合并成功时返回与原写集字段一致的补丁，值是相对于最新状态解析后的绝对值。无法安全合并时返回 `None`。处理多字段提案时，合并器需要判断未变更字段上的提案是否仍依赖同一提案中已过期的字段。`constraints=[...]` 接收同步函数，每个函数检查整个候选状态，成立时返回 `None`，失败时返回简短原因。回调运行在提交临界区内，宜保持无副作用并避免网络、子进程和长时间测试。
 
 **程心妍（局部修补与工具暂存）**。`on_conflict` 接收 `(conflict, coordinator, graph_update, tool_results)`，在提交临界区释放后执行。`Conflict` 包含类型、原因、变更字段的旧值和新值及对应版本，以及本次拟写值。`current_version is None` 表示字段缺失，可与值为 `None` 区分。约束型冲突的 `proposed` 是实际被拒绝的候选补丁。工具层可调用 `current_tracker().remember_tool_result(call_id, result)` 缓存一次只读调用的 JSON 结果，修补回调会收到该节点缓存的副本。回调可利用缓存和节点积累的消息生成新方案，再调用 `begin/commit` 并返回最终 `CommitResult`。如果修补改变了需要发布的图数据，可同步修改 `graph_update`。工具的暂存与最终发布需由工具模块接入。SQLite 的原子提交覆盖本库的业务状态和字段版本。若工具也要写 SQLite 并共享原子边界，需要由两边集成到同一个数据库事务中。

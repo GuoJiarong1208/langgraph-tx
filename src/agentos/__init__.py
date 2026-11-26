@@ -3,6 +3,14 @@
 from .coordinator import CommitCoordinator, Constraint, Merger
 from .delivery import Delivery, DeliveryWorker, HTTPDestination, HTTPService
 from .langgraph import concurrent_node
+from .mergers import (
+    DictPathMerger,
+    PythonASTMerger,
+    QuotaMerger,
+    at_most,
+    merge_python_ast,
+    nonnegative,
+)
 from .models import (
     AddValue, CommitResult, Conflict, FieldChange, JSONValue, MergeRequest, SetValue, Snapshot, State,
 )
@@ -26,6 +34,7 @@ __all__ = [
     "Constraint",
     "Delivery",
     "DeliveryWorker",
+    "DictPathMerger",
     "FieldChange",
     "HTTPDestination",
     "HTTPService",
@@ -37,6 +46,8 @@ __all__ = [
     "Merger",
     "PendingDelivery",
     "ProposalRejected",
+    "PythonASTMerger",
+    "QuotaMerger",
     "ReadTool",
     "RecordWrite",
     "RecoveryPolicy",
@@ -51,6 +62,7 @@ __all__ = [
     "ToolStagingProxy",
     "WriteTool",
     "apply_json_changes",
+    "at_most",
     "concurrent_node",
     "current_attempt",
     "current_tracker",
@@ -58,5 +70,7 @@ __all__ = [
     "merge_commit_records",
     "merge_json",
     "merge_python",
+    "merge_python_ast",
+    "nonnegative",
     "python_validator",
 ]

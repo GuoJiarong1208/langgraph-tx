@@ -4,6 +4,7 @@ AgentOS 为 LangGraph 节点提供共享状态快照、字段级版本追踪和�
 
 - [项目设计与四人分工](基于%20LangGraph%20的多智能体并发状态管理与增量恢复设计文档.md)
 - [A 模块实现与组员对接](docs/concurrency.md)
+- [B 模块：三类合并器与业务约束（熊雅琪）](docs/mergers.md)
 - [局部修补、工具暂存与评测复现](docs/recovery.md)
 
 ## 安装和验收
@@ -25,6 +26,8 @@ py -3 -m venv .venv
 | --- | --- |
 | `src/agentos/tracker.py` | 节点快照、读集和待提交操作 |
 | `src/agentos/coordinator.py` | 版本检查、合并、约束校验和提交结果 |
+| `src/agentos/mergers.py` | 配额、JSON 路径、Python AST 合并与数值约束 |
+| `src/agentos/demo_mergers.py` | 三类合并和约束拒绝的可复现演示 |
 | `src/agentos/store.py` | 内存锁与 SQLite 事务 |
 | `src/agentos/langgraph.py` | `StateGraph` 节点装饰器和修补回调 |
 | `src/agentos/demo.py` | 可独立运行的双分支预算演示 |

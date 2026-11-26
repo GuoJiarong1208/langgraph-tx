@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from agentos import (
-    CommitCoordinator, DeliveryWorker, Intent, ReadTool, RecordWrite, RecoveryPolicy,
+    CommitCoordinator, DeliveryWorker, Intent, PythonASTMerger, ReadTool, RecordWrite, RecoveryPolicy,
     RepairAnswer, SQLiteStore, ToolStagingProxy, WriteTool, apply_json_changes,
     concurrent_node, current_attempt, file_export, merge_commit_records, merge_json,
     merge_python, python_validator,
@@ -345,7 +345,8 @@ async def test_python_revalidates_a_changed_snapshot_before_publishing(tmp_path)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("compatible", [True, False])
-async def test_parallel_python_edits_publish_only_the_candidate_that_passed_tests(tmp_path, compatible):
+@pytest.mark.parametrize("strategy", ["text", "ast"])
+async def test_parallel_python_edits_publish_only_the_candidate_that_passed_tests(tmp_path, compatible, strategy):
     base = "def value():\n    return 1\n\ndef check():\n    return value() > 0\n"
     left = base.replace("return 1", "return 2")
     comparison = ">= 1" if compatible else "== 1"
@@ -356,6 +357,10 @@ async def test_parallel_python_edits_publish_only_the_candidate_that_passed_test
     def merge(request):
         nonlocal merge_calls
         merge_calls += 1
+        if strategy == "ast":
+            patch = PythonASTMerger()(request)
+            assert patch is not None
+            return patch
         merged = merge_python(request.base.state["source"], request.current.state["source"],
                               request.proposed["source"])
         assert merged is not None
