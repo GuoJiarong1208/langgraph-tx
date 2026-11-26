@@ -48,4 +48,4 @@ async def open_persistent_budget():
 
 ## 持久化与恢复边界
 
-业务状态事务和 LangGraph checkpoint 分别保存。节点如果在 SQLite 提交后、写图 checkpoint 前中断，自动重放可能再次提交相同业务操作。需要跨进程自动重放时，应将业务操作标识和状态写入同一事务做去重。SQLite 正在提交时发生任务取消，也应先核对存储中的实际结果，再决定是否重试。修补租约、串行兜底和跨存储的工具写入属于后续模块联调。
+业务状态事务和 LangGraph checkpoint 分别保存。需要跨进程重放去重、修补租约或工具暂存时，给 SQLite 节点启用 `RecoveryPolicy`，用业务操作 ID 在同一个事务内保存提交凭据。旧版 `on_conflict` 回调适用于由调用方自行管理恢复和重复提交的节点。 [局部恢复接入](recovery.md)

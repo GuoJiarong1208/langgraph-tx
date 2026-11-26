@@ -1,30 +1,62 @@
 """Versioned shared state for concurrent LangGraph nodes."""
 
 from .coordinator import CommitCoordinator, Constraint, Merger
+from .delivery import Delivery, DeliveryWorker, HTTPDestination, HTTPService
 from .langgraph import concurrent_node
 from .models import (
     AddValue, CommitResult, Conflict, FieldChange, JSONValue, MergeRequest, SetValue, Snapshot, State,
 )
-from .store import MemoryStore, SQLiteStore, StateStore
+from .recovery import (
+    Attempt, IncrementalRepairer, Intent, ProposalRejected, RecoveryPolicy, RepairAnswer,
+    RepairRequest, current_attempt, merge_commit_records,
+)
+from .store import MemoryStore, PendingDelivery, RecordWrite, SQLiteStore, StateStore
+from .tools import (
+    ReadTool, ToolStagingProxy, WriteTool, apply_json_changes, file_export, merge_json, merge_python,
+    python_validator,
+)
 from .tracker import StateTracker, current_tracker
 
 __all__ = [
     "AddValue",
+    "Attempt",
     "CommitCoordinator",
     "CommitResult",
     "Conflict",
     "Constraint",
+    "Delivery",
+    "DeliveryWorker",
     "FieldChange",
+    "HTTPDestination",
+    "HTTPService",
+    "IncrementalRepairer",
+    "Intent",
     "JSONValue",
     "MemoryStore",
     "MergeRequest",
     "Merger",
+    "PendingDelivery",
+    "ProposalRejected",
+    "ReadTool",
+    "RecordWrite",
+    "RecoveryPolicy",
+    "RepairAnswer",
+    "RepairRequest",
     "SQLiteStore",
     "SetValue",
     "Snapshot",
     "State",
     "StateStore",
     "StateTracker",
+    "ToolStagingProxy",
+    "WriteTool",
+    "apply_json_changes",
     "concurrent_node",
+    "current_attempt",
     "current_tracker",
+    "file_export",
+    "merge_commit_records",
+    "merge_json",
+    "merge_python",
+    "python_validator",
 ]

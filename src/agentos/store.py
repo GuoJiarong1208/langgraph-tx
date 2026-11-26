@@ -2,16 +2,55 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from time import time
+from typing import Any, Protocol
+from uuid import uuid4
 
 import aiosqlite
 
 from .models import CommitResult, Snapshot, State
 
 Update = Callable[[Snapshot], tuple[Snapshot | None, CommitResult]]
+
+
+@dataclass(frozen=True)
+class OperationKey:
+    node: str
+    id: str
+    fingerprint: str
+
+
+@dataclass(frozen=True)
+class RecordWrite:
+    collection: str
+    key: str
+    value: Any
+
+
+@dataclass(frozen=True)
+class PendingDelivery:
+    kind: str
+    target: str
+    payload: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Publication:
+    update: dict[str, Any]
+    records: tuple[RecordWrite, ...] = ()
+    deliveries: tuple[PendingDelivery, ...] = ()
+
+
+class LeaseUnavailable(TimeoutError):
+    """The requested scope lease is busy or has expired."""
+
+
+Publisher = Callable[[Snapshot, Snapshot, CommitResult], Publication]
 
 
 class StateStore(Protocol):
@@ -49,6 +88,44 @@ def _encode(snapshot: Snapshot) -> str:
     )
 
 
+def _json(value: Any) -> str:
+    return json.dumps(value, allow_nan=False, sort_keys=True, separators=(",", ":"))
+
+
+def _effect_id(key: OperationKey, index: int) -> str:
+    return _json([key.node, key.id, index])
+
+
+async def _row(db: aiosqlite.Connection, sql: str, args: tuple[Any, ...]) -> Any:
+    async with db.execute(sql, args) as cursor:
+        return await cursor.fetchone()
+
+
+_RECOVERY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS agentos_receipts (
+    scope TEXT NOT NULL, node TEXT NOT NULL, operation_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL, graph_update TEXT NOT NULL,
+    PRIMARY KEY (scope, node, operation_id)
+);
+CREATE TABLE IF NOT EXISTS agentos_records (
+    scope TEXT NOT NULL, collection TEXT NOT NULL, record_key TEXT NOT NULL,
+    payload TEXT NOT NULL, PRIMARY KEY (scope, collection, record_key)
+);
+CREATE TABLE IF NOT EXISTS agentos_leases (
+    scope TEXT PRIMARY KEY, token TEXT NOT NULL, expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agentos_outbox (
+    sequence INTEGER PRIMARY KEY, scope TEXT NOT NULL, effect_id TEXT NOT NULL,
+    kind TEXT NOT NULL, target TEXT NOT NULL, payload TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending', available REAL NOT NULL,
+    created REAL NOT NULL, claim TEXT, expires REAL, attempts INTEGER NOT NULL DEFAULT 0,
+    detail TEXT, UNIQUE (scope, effect_id)
+);
+CREATE INDEX IF NOT EXISTS agentos_outbox_work
+    ON agentos_outbox (scope, kind, target, sequence);
+"""
+
+
 class SQLiteStore:
     """Persist one named scope with state and versions in the same WAL transaction."""
 
@@ -74,6 +151,7 @@ class SQLiteStore:
                 "CREATE TABLE IF NOT EXISTS agentos_state "
                 "(scope TEXT PRIMARY KEY, payload TEXT NOT NULL)"
             )
+            await db.executescript(_RECOVERY_SCHEMA)
             await db.execute(
                 "INSERT OR IGNORE INTO agentos_state (scope, payload) VALUES (?, ?)",
                 (scope, initial),
@@ -96,18 +174,136 @@ class SQLiteStore:
         async with self._connect() as db:
             return await self._read(db)
 
-    async def update(self, transform: Update) -> CommitResult:
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[aiosqlite.Connection]:
         async with self._connect() as db:
-            # The write reservation precedes the read so other connections cannot
-            # validate and publish against the same old versions.
             await db.execute("BEGIN IMMEDIATE")
-            updated, result = transform(await self._read(db))
-            if updated is not None:
-                await db.execute(
-                    "UPDATE agentos_state SET payload = ? WHERE scope = ?",
-                    (_encode(updated), self._scope),
-                )
+            try:
+                yield db
                 await db.commit()
-            else:
+            except BaseException:
                 await db.rollback()
+                raise
+
+    async def _lease(self, db: aiosqlite.Connection) -> str | None:
+        row = await _row(
+            db, "SELECT token FROM agentos_leases WHERE scope = ? AND expires > ?",
+            (self._scope, time()),
+        )
+        return row[0] if row else None
+
+    @asynccontextmanager
+    async def _write(self, lease: str | None = None) -> AsyncIterator[aiosqlite.Connection]:
+        deadline = asyncio.get_running_loop().time() + self._timeout + 15
+        while True:
+            async with self.transaction() as db:
+                active = await self._lease(db)
+                if active == lease:
+                    yield db
+                    return
+                if lease is not None:
+                    raise LeaseUnavailable("The scope lease expired or changed")
+            if asyncio.get_running_loop().time() >= deadline:
+                raise LeaseUnavailable("Timed out waiting for the scope lease")
+            await asyncio.sleep(0.025)
+
+    @asynccontextmanager
+    async def exclusive(self, seconds: float = 15) -> AsyncIterator[str]:
+        deadline = asyncio.get_running_loop().time() + seconds
+        token = uuid4().hex
+        while True:
+            async with self.transaction() as db:
+                if await self._lease(db) is None:
+                    await db.execute(
+                        "INSERT OR REPLACE INTO agentos_leases VALUES (?, ?, ?)",
+                        (self._scope, token, time() + seconds),
+                    )
+                    break
+            if asyncio.get_running_loop().time() >= deadline:
+                raise LeaseUnavailable("Timed out acquiring the scope lease")
+            await asyncio.sleep(0.025)
+        try:
+            yield token
+        finally:
+            async with self.transaction() as db:
+                await db.execute(
+                    "DELETE FROM agentos_leases WHERE scope = ? AND token = ?",
+                    (self._scope, token),
+                )
+
+    async def _save(self, db: aiosqlite.Connection, updated: Snapshot | None) -> None:
+        if updated is not None:
+            await db.execute(
+                "UPDATE agentos_state SET payload = ? WHERE scope = ?",
+                (_encode(updated), self._scope),
+            )
+
+    async def update(self, transform: Update) -> CommitResult:
+        async with self._write() as db:
+            updated, result = transform(await self._read(db))
+            await self._save(db, updated)
             return result
+
+    async def _receipt(
+        self, db: aiosqlite.Connection, key: OperationKey
+    ) -> dict[str, Any] | None:
+        row = await _row(
+            db, "SELECT fingerprint, graph_update FROM agentos_receipts "
+            "WHERE scope = ? AND node = ? AND operation_id = ?",
+            (self._scope, key.node, key.id),
+        )
+        if row is None:
+            return None
+        if row[0] != key.fingerprint:
+            raise ValueError("Operation ID already belongs to a different business intent")
+        return json.loads(row[1])
+
+    async def receipt(self, key: OperationKey) -> dict[str, Any] | None:
+        async with self._connect() as db:
+            return await self._receipt(db, key)
+
+    async def commit_operation(
+        self, key: OperationKey, transform: Update, publish: Publisher, lease: str | None
+    ) -> tuple[CommitResult | None, dict[str, Any] | None]:
+        async with self._write(lease) as db:
+            existing = await self._receipt(db, key)
+            if existing is not None:
+                return None, existing
+            before = await self._read(db)
+            updated, result = transform(before)
+            if not result.ok:
+                return result, None
+            publication = publish(before, updated or before, result)
+            await self._save(db, updated)
+            for record in publication.records:
+                await db.execute(
+                    "INSERT INTO agentos_records VALUES (?, ?, ?, ?)",
+                    (self._scope, record.collection, record.key, _json(record.value)),
+                )
+            for index, delivery in enumerate(publication.deliveries):
+                effect_id = _effect_id(key, index)
+                now = time()
+                await db.execute(
+                    "INSERT INTO agentos_outbox "
+                    "(scope, effect_id, kind, target, payload, available, created) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (self._scope, effect_id, delivery.kind, delivery.target,
+                     _json(delivery.payload), now, now),
+                )
+            receipt = _json(publication.update)
+            await db.execute(
+                "INSERT INTO agentos_receipts VALUES (?, ?, ?, ?, ?)",
+                (self._scope, key.node, key.id, key.fingerprint, receipt),
+            )
+            if lease is not None and await self._lease(db) != lease:
+                raise LeaseUnavailable("The scope lease expired before commit")
+            return result, json.loads(receipt)
+
+    async def record(self, collection: str, key: str) -> Any:
+        async with self._connect() as db:
+            row = await _row(
+                db, "SELECT payload FROM agentos_records "
+                "WHERE scope = ? AND collection = ? AND record_key = ?",
+                (self._scope, collection, key),
+            )
+        return json.loads(row[0]) if row else None

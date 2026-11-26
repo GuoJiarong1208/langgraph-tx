@@ -4,6 +4,7 @@ AgentOS 为 LangGraph 节点提供共享状态快照、字段级版本追踪和�
 
 - [项目设计与四人分工](基于%20LangGraph%20的多智能体并发状态管理与增量恢复设计文档.md)
 - [A 模块实现与组员对接](docs/concurrency.md)
+- [局部修补、工具暂存与评测复现](docs/recovery.md)
 
 ## 安装和验收
 

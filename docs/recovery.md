@@ -1,0 +1,39 @@
+# 在 LangGraph 节点中启用局部恢复
+
+给使用 `SQLiteStore` 的节点配置 `RecoveryPolicy`，即可在提交冲突后复用工具结果、修补提案，再把最终方案与工具写入一起提交。完整示例包含两个 Agent 争用同一仓库的库存。 [订单集成测试](../tests/test_recovery.py)
+
+## 连接节点和工具
+
+1. 让 `RecoveryPolicy.identify(state)` 返回 `Intent(operation_id, goal)`。用订单号或任务 ID 作为稳定的操作 ID，把数量、替代规则等不可变要求写入 `goal`。同一节点在同一 scope 下重放时使用同一个 ID。
+2. 用 `@concurrent_node(coordinator, recovery=policy)` 包装异步节点。节点通过 `current_attempt().tracker` 记录读写，通过 `attempt.remember(messages, proposal)` 保留公开消息和原提案。图状态的 `commits` 字段使用 `Annotated[list[dict], merge_commit_records]`。如果提交图更新包含消息，用 LangGraph 的 `add_messages` 和稳定消息 ID。
+3. 在这个节点内调用 `ToolNode(..., awrap_tool_call=ToolStagingProxy(registrations))`。用 `ReadTool(())` 声明不可变数据，用 `ReadTool(("stock",))` 声明依赖字段版本的结果。默认的 `ReadTool()` 只在当前尝试中提供结果，修补代码按需重新查询。写工具在 `WriteTool(stage)` 里自行校验参数并生成待写操作，也可直接调用 `attempt.stage(call_id, build)`。
+
+`repair(request)` 返回 `RepairAnswer(plan)`，其中提案是 JSON 值。用 `RepairAnswer(None)` 表示业务无解，用 `ProposalRejected` 拒绝可修正的提案。异步 `apply(attempt, plan)` 校验业务目标，登记这轮读写和待写操作，并返回修补后的图更新。单轮修补默认最长 15 秒，最多两轮。仍有版本竞争时，节点最多再整轮运行一次，持有最长 15 秒的 scope 提交租约。
+
+修补只复用依赖仍有效、记录完整的工具消息。遇到过期或未追踪的工具输出时，传给修补器的消息从该工具轮次起截断，避免后续总结继续引用旧事实。
+
+## 读取提交和交付结果
+
+待写处理器接收提交前的快照和协调器批准的快照。用 `RecordWrite(collection, key, value)` 写入本地追加记录，用 `SQLiteStore.record(collection, key)` 查询。状态、版本、本地记录、提交凭据和待投递任务共享 SQLite 事务。业务图更新使用 JSON 数据或 LangChain 消息。
+
+图更新需要引用合并后的值时，配置同步函数 `RecoveryPolicy.project(update, approved)`，直接从最终快照生成图字段。
+
+- **JSON**。用 `apply_json_changes` 处理对象路径上的 set 和 remove，将 `merge_json` 注册到项目的协调器合并函数。数组按整体值比较。
+- **Python**。用 `python_validator` 在临时工作区校验协调器选定的候选版本。传入受信项目目录和固定的回归命令。提交时核对校验所用快照的版本，并写入通过测试的候选。通过 `file_export` 暂存导出，调用 `DeliveryWorker.resolve_file(field, target)` 读取已发布的当前版本。
+- **HTTP**。用 `PendingDelivery("http", target, payload)` 暂存请求。为 worker 注册目标和幂等窗口，固定 `HTTPService` 的 URL。服务以相同的幂等键识别重放，返回 `missing`、`pending`、`succeeded` 或 `rejected`。`HTTPDestination.release` 用稳定业务操作 ID 释放被明确拒绝的预留。需要人工核对时，用 `confirm_http` 登记已确认的结果。
+
+在独立的事件循环或进程中调用 `DeliveryWorker.drain_once()`。节点提交记录的 `effect_ids` 可传给 `worker.status(effect_id)` 查询交付结果。节点记录的 `delivery=pending` 表示 SQLite 已持久化投递任务。HTTP 成功以提供方确认和 worker 状态为准。
+
+## 运行复现
+
+从仓库根目录运行。先安装 `.[dev]`，再下载公开数据。
+
+```powershell
+python -m pytest -q
+python -m benchmarks.retail online-retail-ii.zip --output retail-results.json
+python -m benchmarks.python_replay git_good_bench.csv --cache replay-cache --output python-results.json
+```
+
+零售脚本从真实订单生成竞争窗口，两个对照组共享窗口、初始库存和任务目标。库存和工具时延是实验参数。追加 `--model` 并配置 `DEEPSEEK_API_KEY` 可跑两个 Agent 的真实模型对照，默认模型为 `deepseek-flash`。兼容的 Chat Completions 服务可通过 `AGENTOS_MODEL_BASE_URL` 和 `AGENTOS_MODEL_ID` 配置。
+
+代码脚本重放公开 Git 冲突，记录候选语法检查、发布版本和与历史解法的 AST 匹配。追加 `--model` 可用模型尝试修补冲突块。需要项目级回归时，通过 `python_validator` 配置该项目的测试命令。 [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) · [GitGoodBench Lite](https://huggingface.co/datasets/JetBrains/git_good_bench)
