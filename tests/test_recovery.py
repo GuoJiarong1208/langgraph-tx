@@ -13,9 +13,9 @@ from langgraph.prebuilt import ToolNode
 
 from agentos import (
     CommitCoordinator, DeliveryWorker, Intent, PythonASTMerger, ReadTool, RecordWrite, RecoveryPolicy,
-    RepairAnswer, SQLiteStore, ToolStagingProxy, WriteTool, apply_json_changes,
+    QuotaMerger, RepairAnswer, SQLiteStore, ToolStagingProxy, WriteTool, apply_json_changes,
     concurrent_node, current_attempt, file_export, merge_commit_records, merge_json,
-    merge_python, python_validator,
+    merge_python, nonnegative, python_validator,
 )
 from agentos.store import LeaseUnavailable
 
@@ -138,6 +138,54 @@ async def test_graph_reuses_tool_context_and_publishes_only_accepted_order(tmp_p
     assert second_result["recovery"]["input_tokens"] == 9
     assert await graph.ainvoke({}) == outcome
     assert queries == 1
+
+
+@pytest.mark.asyncio
+async def test_multifield_quota_merge_stages_exact_order_without_repair_or_replay(tmp_path):
+    store = await SQLiteStore.open(tmp_path / "quota.db", "quota", {"primary": 10, "backup": 8})
+    coordinator = CommitCoordinator(
+        store, merger=QuotaMerger(), constraints=[nonnegative("primary", "backup")],
+    )
+    calls = 0
+
+    async def no_repair(*args):
+        pytest.fail("Compatible fixed deductions must merge without repair or rerun")
+
+    @concurrent_node(coordinator, recovery=RecoveryPolicy(identify, no_repair, no_repair))
+    async def order(state):
+        nonlocal calls
+        calls += 1
+        assert calls == 1
+        attempt = current_attempt()
+        assert (attempt.tracker["primary"], attempt.tracker["backup"]) == (10, 8)
+        allocation = {"primary": 3, "backup": 2}
+        for field, amount in allocation.items():
+            attempt.tracker.add(field, -amount)
+
+        def finalized(before, approved):
+            actual = {field: before.state[field] - approved.state[field] for field in allocation}
+            assert actual == allocation
+            return RecordWrite("orders", attempt.intent.operation_id, actual)
+
+        attempt.stage("order", finalized)
+        competitor = await coordinator.begin()
+        competitor.add("primary", -2)
+        competitor.add("backup", -1)
+        assert (await coordinator.commit(competitor)).ok
+        return {"plans": [allocation]}
+
+    graph = graph_for(order)
+    state = {"operation_id": "split-order", "quantity": 5}
+    result = await graph.ainvoke(state)
+    assert result["commits"][0]["status"] == "merged"
+    assert result["plans"] == [{"primary": 3, "backup": 2}]
+    snapshot = await store.snapshot()
+    assert snapshot.state == {"primary": 5, "backup": 5}
+    assert snapshot.versions == {"primary": 2, "backup": 2}
+    assert await store.record("orders", "split-order") == {"primary": 3, "backup": 2}
+    assert await graph.ainvoke(state) == result
+    assert calls == 1
+    assert await store.snapshot() == snapshot
 
 
 @pytest.mark.asyncio

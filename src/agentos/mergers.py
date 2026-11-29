@@ -9,15 +9,20 @@ from .tools import merge_json
 
 
 class QuotaMerger:
-    """Rebase numeric increments onto the latest values of their fields."""
+    """Rebase an all-AddValue proposal, including multiple quota fields.
+
+    Deltas must express replayable business operations, not assignments encoded
+    as increments. The coordinator still checks stale external reads and validates
+    the entire candidate against constraints before publishing any field.
+    """
 
     def __call__(self, request: MergeRequest) -> State | None:
-        if len(request.writes) != 1:
+        if not request.writes or any(
+            not isinstance(operation, AddValue) for operation in request.writes.values()
+        ):
             return None
         patch: State = {}
         for key, operation in request.writes.items():
-            if not isinstance(operation, AddValue):
-                return None
             current = request.current.state.get(key)
             if type(current) not in (int, float):
                 return None

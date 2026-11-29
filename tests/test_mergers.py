@@ -190,7 +190,6 @@ async def test_cross_field_constraint_checks_merged_document(make_coordinator):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("merger, value, left, right", [
-    (QuotaMerger(), 10, 2, 3),
     (DictPathMerger(), {"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 1}),
     (PythonASTMerger(), "a = 1\n", "a = 2\n", "a = 3\n"),
 ])
@@ -198,14 +197,9 @@ async def test_multi_field_proposals_requiring_dependency_analysis_are_rejected(
     coordinator = CommitCoordinator(MemoryStore({"value": value, "derived": 0}), merger=merger)
     first, second = await coordinator.begin(), await coordinator.begin()
     second["value"]
-    if isinstance(merger, QuotaMerger):
-        first.add("value", left)
-        second.add("value", right)
-        second.add("derived", 1)
-    else:
-        first.set("value", left)
-        second.set("value", right)
-        second.set("derived", 1)
+    first.set("value", left)
+    second.set("value", right)
+    second.set("derived", 1)
     await coordinator.commit(first)
     before = await coordinator.snapshot()
     assert (await coordinator.commit(second)).status == "conflict"
@@ -294,3 +288,144 @@ async def test_quota_rejects_overflow_and_concurrent_type_change():
         await coordinator.commit(first)
         assert (await coordinator.commit(second)).status == "conflict"
         assert (await coordinator.snapshot()).versions == {"n": 1}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_deltas", [{"primary": -2}, {"primary": -2, "backup": -1}])
+async def test_multifield_quota_rebases_stale_and_fresh_fields(make_coordinator, first_deltas):
+    coordinator = await make_coordinator(
+        {"primary": 10, "backup": 8}, merger=QuotaMerger(),
+        constraints=[nonnegative("primary", "backup")],
+    )
+    first, second = await coordinator.begin(), await coordinator.begin()
+    for field, delta in first_deltas.items():
+        first.add(field, delta)
+    assert (second["primary"], second["backup"]) == (10, 8)
+    second.add("primary", -3)
+    second.add("backup", -2)
+    assert (await coordinator.commit(first)).status == "committed"
+    result = await coordinator.commit(second)
+    assert result.status == "merged"
+    snapshot = await coordinator.snapshot()
+    assert snapshot.state == {"primary": 5, "backup": 6 + first_deltas.get("backup", 0)}
+    assert snapshot.versions == {"primary": 2, "backup": 1 + int("backup" in first_deltas)}
+    assert result.versions == snapshot.versions
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("set_first", [True, False])
+async def test_multifield_quota_rejects_mixed_operations_atomically(make_coordinator, set_first):
+    coordinator = await make_coordinator({"primary": 10, "backup": 8}, merger=QuotaMerger())
+    first, second = await coordinator.begin(), await coordinator.begin()
+    first.add("primary", -1)
+    if set_first:
+        second.set("backup", 6)
+        second.add("primary", -2)
+    else:
+        second.add("primary", -2)
+        second.set("backup", 6)
+    await coordinator.commit(first)
+    before = await coordinator.snapshot()
+    result = await coordinator.commit(second)
+    assert result.conflict.kind == "version"
+    assert await coordinator.snapshot() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("constraint, backup_delta, expected_reason", [
+    (nonnegative("primary", "backup"), -4, "backup must be a nonnegative number"),
+    (lambda state: "reserve too low" if sum(state.values()) < 9 else None, -2, "reserve too low"),
+])
+async def test_multifield_quota_constraint_failure_rolls_back_every_field(
+    make_coordinator, constraint, backup_delta, expected_reason,
+):
+    coordinator = await make_coordinator(
+        {"primary": 10, "backup": 8}, merger=QuotaMerger(), constraints=[constraint],
+    )
+    first, second = await coordinator.begin(), await coordinator.begin()
+    first.add("primary", -2)
+    first.add("backup", -5)
+    second.add("primary", -1)
+    second.add("backup", backup_delta)
+    assert (await coordinator.commit(first)).ok
+    before = await coordinator.snapshot()
+    result = await coordinator.commit(second)
+    assert result.conflict.kind == "constraint"
+    assert result.conflict.reason == expected_reason
+    assert result.conflict.proposed == {"primary": 7, "backup": 3 + backup_delta}
+    assert await coordinator.snapshot() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("observe_keys", [False, True])
+async def test_multifield_quota_cannot_bypass_stale_external_reads(make_coordinator, observe_keys):
+    coordinator = await make_coordinator(
+        {"primary": 10, "backup": 8, "limit": 5}, merger=QuotaMerger(),
+    )
+    first, second = await coordinator.begin(), await coordinator.begin()
+    if observe_keys:
+        assert set(second) == {"primary", "backup", "limit"}
+        first.set("new_policy", 1)
+    else:
+        assert second["limit"] == 5
+        first.set("limit", 3)
+    second.add("primary", -1)
+    second.add("backup", -1)
+    await coordinator.commit(first)
+    before = await coordinator.snapshot()
+    result = await coordinator.commit(second)
+    assert result.conflict.kind == "version"
+    assert result.conflict.keyset_changed is observe_keys
+    assert await coordinator.snapshot() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("current", [True, "not a quota", None, 1.7e308, 10 ** 400])
+async def test_multifield_quota_invalid_later_field_discards_partial_patch(make_coordinator, current):
+    coordinator = await make_coordinator({"primary": 10, "backup": 0}, merger=QuotaMerger())
+    first, second = await coordinator.begin(), await coordinator.begin()
+    first.set("backup", current)
+    second.add("primary", -1)
+    second.add("backup", 1.7e308)
+    await coordinator.commit(first)
+    before = await coordinator.snapshot()
+    result = await coordinator.commit(second)
+    assert result.conflict.kind == "version"
+    assert await coordinator.snapshot() == before
+
+
+@pytest.mark.asyncio
+async def test_multifield_quota_transfer_preserves_total_and_zero_delta(make_coordinator):
+    coordinator = await make_coordinator(
+        {"primary": 10, "backup": 0, "reserved": 2}, merger=QuotaMerger(),
+        constraints=[nonnegative("primary", "backup"),
+                     lambda state: None if sum(state.values()) == 12 else "total changed"],
+    )
+    first, second = await coordinator.begin(), await coordinator.begin()
+    for tracker, amount in ((first, 2), (second, 3)):
+        tracker.add("primary", -amount)
+        tracker.add("backup", amount)
+        tracker.add("reserved", 0)
+    await coordinator.commit(first)
+    assert (await coordinator.commit(second)).status == "merged"
+    snapshot = await coordinator.snapshot()
+    assert snapshot.state == {"primary": 5, "backup": 5, "reserved": 2}
+    assert snapshot.versions == {"primary": 2, "backup": 2, "reserved": 2}
+
+
+@pytest.mark.asyncio
+async def test_multifield_quota_many_contenders_do_not_lose_deductions(make_coordinator):
+    coordinator = await make_coordinator(
+        {"primary": 16, "backup": 32}, merger=QuotaMerger(),
+        constraints=[nonnegative("primary", "backup")],
+    )
+    trackers = await asyncio.gather(*(coordinator.begin() for _ in range(16)))
+    for tracker in trackers:
+        tracker.add("primary", -1)
+        tracker.add("backup", -2)
+    results = await asyncio.gather(*(coordinator.commit(tracker) for tracker in trackers))
+    assert sum(result.status == "committed" for result in results) == 1
+    assert sum(result.status == "merged" for result in results) == 15
+    snapshot = await coordinator.snapshot()
+    assert snapshot.state == {"primary": 0, "backup": 0}
+    assert snapshot.versions == {"primary": 16, "backup": 16}

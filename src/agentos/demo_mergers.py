@@ -43,12 +43,36 @@ async def main() -> None:
                       (nonnegative("value"),), increment=True),
         await example("quota_rejected", 100, -60, -50, QuotaMerger(),
                       (nonnegative("value"),), increment=True),
+        await split_inventory_example(reject=False),
+        await split_inventory_example(reject=True),
         await example("json_paths", {"x": 1, "y": 1}, {"x": 2, "y": 1},
                       {"x": 1, "y": 2}, DictPathMerger()),
         await example("python_definitions", source, source.replace("return 1", "return 10"),
                       source.replace("return 2", "return 20"), PythonASTMerger()),
     ]
     print(json.dumps(examples, indent=2, ensure_ascii=False))
+
+
+async def split_inventory_example(*, reject: bool) -> dict:
+    """Keep a two-warehouse allocation atomic on both success and rejection."""
+    coordinator = CommitCoordinator(
+        MemoryStore({"primary": 10, "backup": 8}), merger=QuotaMerger(),
+        constraints=[nonnegative("primary", "backup")],
+    )
+    first, second = await asyncio.gather(coordinator.begin(), coordinator.begin())
+    first.add("primary", -2)
+    first.add("backup", -5 if reject else -1)
+    second.add("primary", -3)
+    second.add("backup", -4 if reject else -2)
+    results = [await coordinator.commit(first), await coordinator.commit(second)]
+    snapshot = await coordinator.snapshot()
+    return {
+        "scenario": "split_inventory_rejected" if reject else "split_inventory_merge",
+        "statuses": [result.status for result in results],
+        "reason": results[-1].conflict.reason if results[-1].conflict else None,
+        "state": snapshot.state,
+        "versions": snapshot.versions,
+    }
 
 
 if __name__ == "__main__":
