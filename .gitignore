@@ -17,3 +17,5 @@ dist/
 *.db-shm
 *.db-wal
 *.sqlite*
+# Real benchmark datasets and cached replay sources (not for upload)
+data/
