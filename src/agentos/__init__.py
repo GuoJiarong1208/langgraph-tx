@@ -12,7 +12,8 @@ from .mergers import (
     nonnegative,
 )
 from .models import (
-    AddValue, CommitResult, Conflict, FieldChange, JSONValue, MergeRequest, SetValue, Snapshot, State,
+    AddValue, CommitMetrics, CommitResult, Conflict, FieldChange, JSONValue, MergeRequest, SetValue,
+    Snapshot, State,
 )
 from .recovery import (
     Attempt, IncrementalRepairer, Intent, ProposalRejected, RecoveryPolicy, RepairAnswer,
@@ -29,6 +30,7 @@ __all__ = [
     "AddValue",
     "Attempt",
     "CommitCoordinator",
+    "CommitMetrics",
     "CommitResult",
     "Conflict",
     "Constraint",

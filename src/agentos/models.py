@@ -71,6 +71,7 @@ class Conflict:
     changes: tuple[FieldChange, ...]
     proposed: State
     keyset_changed: bool = False
+    stale_reads: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,3 +94,21 @@ class CommitResult:
     @property
     def ok(self) -> bool:
         return self.status != "conflict"
+
+
+@dataclass(frozen=True)
+class CommitMetrics:
+    """Outcome counts for one coordinator, including individual repair attempts."""
+
+    committed: int = 0
+    merged: int = 0
+    version_conflicts: int = 0
+    constraint_conflicts: int = 0
+
+    @property
+    def conflicts(self) -> int:
+        return self.version_conflicts + self.constraint_conflicts
+
+    @property
+    def attempts(self) -> int:
+        return self.committed + self.merged + self.conflicts

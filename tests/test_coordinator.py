@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from agentos import AddValue, CommitCoordinator, MemoryStore
+from agentos import AddValue, CommitCoordinator, CommitMetrics, MemoryStore
 
 
 @pytest.mark.asyncio
@@ -34,6 +34,8 @@ async def test_blind_writes_to_the_same_field_still_conflict():
     assert (change.before, change.current) == (0, 1)
     assert (change.observed_version, change.current_version) == (0, 1)
     assert result.conflict.proposed == {"value": 2}
+    assert result.conflict.stale_reads == ()
+    assert coordinator.metrics() == CommitMetrics(committed=1, version_conflicts=1)
     assert (await coordinator.snapshot()).versions == {"value": 1}
 
 
@@ -52,6 +54,7 @@ async def test_cross_field_stale_read_blocks_merge():
 
     assert result.conflict.kind == "version"
     assert [change.key for change in result.conflict.changes] == ["price"]
+    assert result.conflict.stale_reads == ("price",)
     assert (await coordinator.snapshot()).state == {"price": 7, "cost": 0}
 
 
@@ -72,6 +75,7 @@ async def test_field_creation_invalidates_absence_and_keyset_reads(observe_keys)
     result = await coordinator.commit(reader)
 
     assert result.conflict.keyset_changed is observe_keys
+    assert result.conflict.stale_reads == (() if observe_keys else ("budget",))
     change, = result.conflict.changes
     assert change.key == "budget"
     assert change.observed_version is None
@@ -115,6 +119,7 @@ async def test_merge_runs_constraints_against_current_state(second_delta, status
     first, second = await coordinator.begin(), await coordinator.begin()
     first.add("budget", -40)
     second.add("budget", second_delta)
+    initial = coordinator.metrics()
     await coordinator.commit(first)
 
     result = await coordinator.commit(second)
@@ -126,8 +131,12 @@ async def test_merge_runs_constraints_against_current_state(second_delta, status
         assert result.conflict.kind == "constraint"
         assert result.conflict.proposed == {"budget": -10}
         assert snapshot.versions == {"budget": 1}
+        assert coordinator.metrics() == CommitMetrics(committed=1, constraint_conflicts=1)
     else:
         assert snapshot.versions == {"budget": 2}
+        assert coordinator.metrics() == CommitMetrics(committed=1, merged=1)
+    assert initial.attempts == 0
+    assert coordinator.metrics().attempts == 2
 
 
 @pytest.mark.asyncio

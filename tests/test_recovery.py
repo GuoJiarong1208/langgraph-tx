@@ -12,8 +12,9 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from agentos import (
-    CommitCoordinator, DeliveryWorker, Intent, PythonASTMerger, ReadTool, RecordWrite, RecoveryPolicy,
-    QuotaMerger, RepairAnswer, SQLiteStore, ToolStagingProxy, WriteTool, apply_json_changes,
+    CommitCoordinator, CommitMetrics, DeliveryWorker, Intent, PythonASTMerger, QuotaMerger,
+    ReadTool, RecordWrite,
+    RecoveryPolicy, RepairAnswer, SQLiteStore, ToolStagingProxy, WriteTool, apply_json_changes,
     concurrent_node, current_attempt, file_export, merge_commit_records, merge_json,
     merge_python, nonnegative, python_validator,
 )
@@ -136,8 +137,11 @@ async def test_graph_reuses_tool_context_and_publishes_only_accepted_order(tmp_p
     second_result = next(result for result in outcome["commits"] if result["node"] == "second")
     assert second_result["initial_attempt"]["status"] == "conflict"
     assert second_result["recovery"]["input_tokens"] == 9
+    expected_metrics = CommitMetrics(committed=2, version_conflicts=1)
+    assert coordinator.metrics() == expected_metrics
     assert await graph.ainvoke({}) == outcome
     assert queries == 1
+    assert coordinator.metrics() == expected_metrics
 
 
 @pytest.mark.asyncio
@@ -226,6 +230,7 @@ async def test_replay_after_graph_failure_and_atomic_rollback(tmp_path):
         await reserve({"operation_id": "order-2", "quantity": 1})
     assert (await store.snapshot()).state == {"stock": 3}
     assert (await store.snapshot()).versions == {"stock": 1}
+    assert coordinator.metrics() == CommitMetrics(committed=1)
     with pytest.raises(ValueError, match="different business intent"):
         await reserve({"operation_id": "order-1", "quantity": 1})
 
@@ -307,6 +312,7 @@ async def test_cancellation_waits_for_commit_then_replay_recovers_receipt(tmp_pa
         await task
     assert (await reserve(state))["commits"][0]["status"] == "committed"
     assert (await store.snapshot()).state == {"stock": 3}
+    assert coordinator.metrics() == CommitMetrics(committed=1)
 
 
 def test_three_way_merges_preserve_disjoint_edits_and_detect_overlap():
@@ -389,6 +395,7 @@ async def test_python_revalidates_a_changed_snapshot_before_publishing(tmp_path)
     output = await graph_for(change).ainvoke({"operation_id": "code"})
     assert output["commits"][0]["status"] == "committed"
     assert validations == [1, 2]
+    assert coordinator.metrics() == CommitMetrics(committed=2)
 
 
 @pytest.mark.asyncio
@@ -456,10 +463,12 @@ async def test_parallel_python_edits_publish_only_the_candidate_that_passed_test
     worker = DeliveryWorker(store, export_root=tmp_path / "exports")
     if compatible:
         assert right_result["status"] == "merged"
+        assert coordinator.metrics() == CommitMetrics(committed=1, merged=1)
         expected = left.replace("> 0", comparison)
         assert len(await worker.deliveries()) == 2
     else:
         assert right_result["conflict"]["kind"] == "constraint"
+        assert coordinator.metrics() == CommitMetrics(committed=1, constraint_conflicts=1)
         expected = left
         assert len(await worker.deliveries()) == 1
     while await worker.drain_once():

@@ -19,6 +19,7 @@ import random
 import statistics
 import tempfile
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, TypedDict
 
@@ -202,6 +203,7 @@ async def run_trial(path, arm, size, trial, ops, initial, delay, retries):
         "conflicts": conflicts, "merged": merged, "retries": retries_spent,
         "extra_inference_ms": retries_spent * delay * 1000,
         "recoveries": len(recovery_ms), "recovery_ms": recovery_ms,
+        "commit_metrics": asdict(coordinator.metrics()) if coordinator is not None else None,
     }
 
 

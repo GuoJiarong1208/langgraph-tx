@@ -6,16 +6,23 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from copy import deepcopy
 from dataclasses import dataclass
+from math import isfinite
 from pathlib import Path
 from time import time
 from typing import Any, Protocol
 from uuid import uuid4
+from weakref import WeakValueDictionary
 
 import aiosqlite
 
 from .models import CommitResult, Snapshot, State
 
 Update = Callable[[Snapshot], tuple[Snapshot | None, CommitResult]]
+_LEASE_INITIAL_BACKOFF = 0.002
+_LEASE_MAX_BACKOFF = 0.025
+_lease_released: WeakValueDictionary[tuple[asyncio.AbstractEventLoop, Path, str], asyncio.Event] = (
+    WeakValueDictionary()
+)
 
 
 @dataclass(frozen=True)
@@ -185,51 +192,77 @@ class SQLiteStore:
                 await db.rollback()
                 raise
 
-    async def _lease(self, db: aiosqlite.Connection) -> str | None:
+    async def _lease(self, db: aiosqlite.Connection) -> tuple[str, float] | None:
         row = await _row(
-            db, "SELECT token FROM agentos_leases WHERE scope = ? AND expires > ?",
+            db, "SELECT token, expires FROM agentos_leases WHERE scope = ? AND expires > ?",
             (self._scope, time()),
         )
-        return row[0] if row else None
+        return (row[0], row[1]) if row else None
+
+    async def _wait_for_lease(self, deadline: float) -> None:
+        loop = asyncio.get_running_loop()
+        key = (loop, self._path, self._scope)
+        released = _lease_released.setdefault(key, asyncio.Event())
+        delay = _LEASE_INITIAL_BACKOFF
+        # A WAL read can observe the lease without reserving SQLite's writer slot.
+        # Recheck after subscribing in case the lease changed before registration.
+        async with self._connect() as db:
+            while (active := await self._lease(db)) is not None:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    raise LeaseUnavailable("Timed out waiting for the scope lease")
+                until_expiry = max(0.0, active[1] - time())
+                try:
+                    async with asyncio.timeout(min(delay, remaining, until_expiry)):
+                        await released.wait()
+                    return
+                except TimeoutError:
+                    delay = min(delay * 2, _LEASE_MAX_BACKOFF)
 
     @asynccontextmanager
-    async def _write(self, lease: str | None = None) -> AsyncIterator[aiosqlite.Connection]:
-        deadline = asyncio.get_running_loop().time() + self._timeout + 15
+    async def _write(
+        self, lease: str | None = None, *, wait_seconds: float | None = None
+    ) -> AsyncIterator[aiosqlite.Connection]:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + (self._timeout + 15 if wait_seconds is None else wait_seconds)
         while True:
             async with self.transaction() as db:
                 active = await self._lease(db)
-                if active == lease:
+                token = active[0] if active is not None else None
+                if token == lease:
+                    if lease is None and loop.time() >= deadline:
+                        raise LeaseUnavailable("Timed out waiting for the scope lease")
                     yield db
                     return
                 if lease is not None:
                     raise LeaseUnavailable("The scope lease expired or changed")
-            if asyncio.get_running_loop().time() >= deadline:
-                raise LeaseUnavailable("Timed out waiting for the scope lease")
-            await asyncio.sleep(0.025)
+            await self._wait_for_lease(deadline)
 
     @asynccontextmanager
     async def exclusive(self, seconds: float = 15) -> AsyncIterator[str]:
-        deadline = asyncio.get_running_loop().time() + seconds
+        if not isfinite(seconds) or seconds <= 0:
+            raise ValueError("The lease duration must be positive and finite")
         token = uuid4().hex
-        while True:
-            async with self.transaction() as db:
-                if await self._lease(db) is None:
-                    await db.execute(
-                        "INSERT OR REPLACE INTO agentos_leases VALUES (?, ?, ?)",
-                        (self._scope, token, time() + seconds),
-                    )
-                    break
-            if asyncio.get_running_loop().time() >= deadline:
-                raise LeaseUnavailable("Timed out acquiring the scope lease")
-            await asyncio.sleep(0.025)
+        claimed = False
         try:
+            async with self._write(wait_seconds=seconds) as db:
+                claimed = True
+                await db.execute(
+                    "INSERT OR REPLACE INTO agentos_leases VALUES (?, ?, ?)",
+                    (self._scope, token, time() + seconds),
+                )
             yield token
         finally:
-            async with self.transaction() as db:
-                await db.execute(
-                    "DELETE FROM agentos_leases WHERE scope = ? AND token = ?",
-                    (self._scope, token),
-                )
+            if claimed:
+                async with self.transaction() as db:
+                    await db.execute(
+                        "DELETE FROM agentos_leases WHERE scope = ? AND token = ?",
+                        (self._scope, token),
+                    )
+                key = (asyncio.get_running_loop(), self._path, self._scope)
+                released = _lease_released.pop(key, None)
+                if released is not None:
+                    released.set()
 
     async def _save(self, db: aiosqlite.Connection, updated: Snapshot | None) -> None:
         if updated is not None:
@@ -295,8 +328,10 @@ class SQLiteStore:
                 "INSERT INTO agentos_receipts VALUES (?, ?, ?, ?, ?)",
                 (self._scope, key.node, key.id, key.fingerprint, receipt),
             )
-            if lease is not None and await self._lease(db) != lease:
-                raise LeaseUnavailable("The scope lease expired before commit")
+            if lease is not None:
+                active = await self._lease(db)
+                if active is None or active[0] != lease:
+                    raise LeaseUnavailable("The scope lease expired before commit")
             return result, json.loads(receipt)
 
     async def record(self, collection: str, key: str) -> Any:

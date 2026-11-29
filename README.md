@@ -6,6 +6,7 @@ AgentOS 为 LangGraph 节点提供共享状态快照、字段级版本追踪和�
 - [A 模块实现与组员对接](docs/concurrency.md)
 - [B 模块：三类合并器与业务约束（熊雅琪）](docs/mergers.md)
 - [局部修补、工具暂存与评测复现](docs/recovery.md)
+- [首轮实验后的改进计划](docs/improvements.md)
 
 ## 安装和验收
 

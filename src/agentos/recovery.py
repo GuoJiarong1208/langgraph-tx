@@ -291,22 +291,32 @@ class IncrementalRepairer:
                 record["effect_ids"] = [_effect_id(key, index) for index in range(len(deliveries))]
                 return Publication(_encode_update(data), records, deliveries)
 
-            for _ in range(2):
+            async def persist(last_validation_try: bool) -> tuple[CommitResult | None, Update | None]:
+                outcome = await self.store.commit_operation(key, transform, publish, lease)
+                # Count the settled attempt after SQLite commits, even if its caller was cancelled.
+                # An internal validation retry does not count as another business attempt.
+                if not validation_changed or last_validation_try:
+                    coordinator._record_result(outcome[0])
+                return outcome
+
+            for validation_try in range(2):
                 if policy.validate is not None:
                     approved = await coordinator.snapshot()
                     candidate, preview = coordinator._apply(tracker, approved)
+                    if preview.ok:
+                        reason = await policy.validate(deepcopy(candidate or approved))
+                        if reason:
+                            rejected = (candidate or approved).state
+                            preview = CommitResult("conflict", conflict=Conflict(
+                                "constraint", reason, (),
+                                {field: rejected[field] for field in preview.versions},
+                            ))
                     if not preview.ok:
+                        coordinator._record_result(preview)
                         return preview, None
-                    reason = await policy.validate(deepcopy(candidate or approved))
-                    if reason:
-                        rejected = (candidate or approved).state
-                        return CommitResult("conflict", conflict=Conflict(
-                            "constraint", reason, (),
-                            {field: rejected[field] for field in preview.versions},
-                        )), None
                     validated = (approved, candidate, preview)
                 validation_changed = False
-                outcome = await _finish_commit(self.store.commit_operation(key, transform, publish, lease))
+                outcome = await _finish_commit(persist(last_validation_try=validation_try == 1))
                 if not validation_changed:
                     return outcome
             return outcome

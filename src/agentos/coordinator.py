@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from copy import deepcopy
 from dataclasses import replace
 from time import perf_counter
 
 from .models import (
+    CommitMetrics,
     CommitResult,
     Conflict,
     FieldChange,
@@ -34,6 +36,7 @@ class CommitCoordinator:
         self._constraints = tuple(constraints)
         self._merger = merger
         self._owner = object()
+        self._outcomes: Counter[str] = Counter()
 
     async def snapshot(self) -> Snapshot:
         return await self._store.snapshot()
@@ -45,7 +48,22 @@ class CommitCoordinator:
         started = perf_counter()
         tracker._seal(self._owner)
         result = await self._store.update(lambda current: self._apply(tracker, current))
+        self._record_result(result)
         return replace(result, duration_ms=(perf_counter() - started) * 1000)
+
+    def metrics(self) -> CommitMetrics:
+        """Capture counts for the lifetime of this coordinator in the current process."""
+        return CommitMetrics(
+            committed=self._outcomes["committed"],
+            merged=self._outcomes["merged"],
+            version_conflicts=self._outcomes["version"],
+            constraint_conflicts=self._outcomes["constraint"],
+        )
+
+    def _record_result(self, result: CommitResult | None) -> None:
+        if result is not None:
+            outcome = result.conflict.kind if result.conflict is not None else result.status
+            self._outcomes[outcome] += 1
 
     def _apply(
         self, tracker: StateTracker, current: Snapshot
@@ -80,9 +98,12 @@ class CommitCoordinator:
         patch = proposed
         status = "committed"
         if stale or keyset_changed:
-            if keyset_changed or stale - writes.keys():
+            stale_reads = tuple(sorted(stale - writes.keys()))
+            if keyset_changed or stale_reads:
                 reason = "The proposal depends on stale reads outside its write set"
-                conflict = Conflict("version", reason, changes, deepcopy(proposed), keyset_changed)
+                conflict = Conflict(
+                    "version", reason, changes, deepcopy(proposed), keyset_changed, stale_reads,
+                )
                 return None, CommitResult("conflict", conflict=conflict)
             patch = self._merge(tracker, current, proposed, changes)
             if patch is None:

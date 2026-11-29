@@ -12,6 +12,8 @@
 
 修补只复用依赖仍有效、记录完整的工具消息。遇到过期或未追踪的工具输出时，传给修补器的消息从该工具轮次起截断，避免后续总结继续引用旧事实。
 
+`request.conflict.stale_reads` 提供本次冲突中写集外的过期读字段。修补策略可据此优先刷新输入，并继续检查 `changes` 和 `keyset_changed`。提交尝试的汇总口径与 SQLite 租约等待机制见 [A 模块实现与对接](concurrency.md)。
+
 ## 读取提交和交付结果
 
 待写处理器接收提交前的快照和协调器批准的快照。用 `RecordWrite(collection, key, value)` 写入本地追加记录，用 `SQLiteStore.record(collection, key)` 查询。状态、版本、本地记录、提交凭据和待投递任务共享 SQLite 事务。业务图更新使用 JSON 数据或 LangChain 消息。
