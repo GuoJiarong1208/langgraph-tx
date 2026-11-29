@@ -109,7 +109,9 @@ def _export(root: Path, target: str, revision: int, content: str) -> Path:
     if path.is_file() and path.read_bytes() == data:
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(f".{uuid4().hex}.tmp")
+    # Keep the temporary name short: the hashed final name can already approach
+    # the Windows 260-character MAX_PATH limit inside long temporary directories.
+    temporary = path.parent / f".{uuid4().hex}.tmp"
     try:
         with temporary.open("xb") as output:
             output.write(data)
