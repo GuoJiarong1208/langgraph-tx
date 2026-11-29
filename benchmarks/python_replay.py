@@ -21,7 +21,7 @@ from agentos import (
     CommitCoordinator, DeliveryWorker, Intent, ProposalRejected, RecoveryPolicy, RepairAnswer, SQLiteStore,
     concurrent_node, current_attempt, file_export, merge_python, python_validator,
 )
-from benchmarks.retail import GraphState, live_model
+from benchmarks.retail import GraphState, call_model, live_model
 
 _DATASET = "https://huggingface.co/datasets/JetBrains/git_good_bench"
 _MARKERS = re.compile(
@@ -118,7 +118,7 @@ async def replay(root: Path, case_id: str, path: str, contents: tuple[str, str, 
             "Return only the replacement for each conflict block, with no conflict markers or adjacent context. "
             f"The file is {path}. Regions by block index:\n{json.dumps(regions)}"
         )
-        return await asyncio.to_thread(live_model, [{"role": "user", "content": instructions}], 1800)
+        return await call_model([{"role": "user", "content": instructions}], 8192)
 
     async def apply(attempt, plan):
         blocks = list(_MARKERS.finditer(marked))
@@ -158,6 +158,7 @@ async def replay(root: Path, case_id: str, path: str, contents: tuple[str, str, 
         change.__name__ = name
         policy = RecoveryPolicy(
             lambda state: Intent(name, case_id), repair, apply, python_validator({"file": "candidate.py"}),
+            repair_timeout=120,
         )
         node = concurrent_node(coordinator, recovery=policy)(change)
 
@@ -174,7 +175,7 @@ async def replay(root: Path, case_id: str, path: str, contents: tuple[str, str, 
         graph.add_node(name, branch(name, content))
         graph.add_edge(START, name)
         graph.add_edge(name, END)
-    output = await asyncio.wait_for(graph.compile().ainvoke({"commits": []}), timeout=60 if model else 10)
+    output = await asyncio.wait_for(graph.compile().ainvoke({"commits": []}), timeout=300 if model else 10)
     right_result = next(item for item in output["commits"] if item["node"] == "right")
     worker = DeliveryWorker(store, export_root=work / "exports")
     while await worker.drain_once():

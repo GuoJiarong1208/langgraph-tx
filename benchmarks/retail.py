@@ -23,13 +23,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from agentos import (
-    CommitCoordinator, Intent, ProposalRejected, ReadTool, RecordWrite, RecoveryPolicy,
+    CommitCoordinator, Intent, ProposalRejected, QuotaMerger, ReadTool, RecordWrite, RecoveryPolicy,
     RepairAnswer, SQLiteStore, ToolStagingProxy, concurrent_node, current_attempt,
     merge_commit_records,
 )
 
 _XML = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _SOURCE = "https://archive.ics.uci.edu/dataset/502/online+retail+ii"
+_MODEL_ARMS = ("local_repair", "full_rerun")
+_BASELINE_ARMS = ("native", "two_pl", "full_rerun", "merge_only", "local_repair")
 
 
 @dataclass
@@ -86,6 +88,25 @@ def allocate(quantity: int, primary: int, backup: int) -> dict | None:
     return {"primary": from_primary, "backup": quantity - from_primary}
 
 
+async def call_model(messages: list[dict], max_tokens: int = 120, attempts: int = 3) -> RepairAnswer:
+    """Call the relay model, retrying transient null/failed responses while counting tokens."""
+    totals = [0, 0, 0]
+    failure: str | None = "no attempts"
+    for attempt in range(attempts):
+        try:
+            answer = await asyncio.to_thread(live_model, messages, max_tokens)
+        except RuntimeError as exc:
+            answer = RepairAnswer(None, failure=str(exc))
+        totals[0] += answer.input_tokens
+        totals[1] += answer.output_tokens
+        totals[2] += answer.cached_tokens
+        failure = answer.failure
+        if answer.plan is not None:
+            return RepairAnswer(answer.plan, *totals)
+        await asyncio.sleep(1 + attempt)
+    return RepairAnswer(None, *totals, failure)
+
+
 def live_model(messages: list[dict], max_tokens: int = 120) -> RepairAnswer:
     base_url = os.environ.get("AGENTOS_MODEL_BASE_URL", "https://api.deepseek.com").rstrip("/")
     model = os.environ.get("AGENTOS_MODEL_ID", "deepseek-flash")
@@ -100,8 +121,15 @@ def live_model(messages: list[dict], max_tokens: int = 120) -> RepairAnswer:
         {"Authorization": f"Bearer {os.environ['DEEPSEEK_API_KEY']}", "Content-Type": "application/json"},
     )
     try:
-        with urlopen(request, timeout=12) as response:
-            data = json.load(response)
+        for attempt in range(3):
+            try:
+                with urlopen(request, timeout=60) as response:
+                    data = json.load(response)
+                break
+            except (OSError, TimeoutError):
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
     except TimeoutError:
         raise
     except OSError as exc:
@@ -110,28 +138,92 @@ def live_model(messages: list[dict], max_tokens: int = 120) -> RepairAnswer:
     content = data["choices"][0]["message"]["content"]
     try:
         plan = json.loads(content)
-        failure = None
+        failure = None if plan is not None else f"Model returned null: {content[:120]!r}"
     except (ValueError, TypeError):
         plan = None
-        failure = "Model returned malformed JSON"
+        failure = f"Model returned malformed JSON: {content[:120]!r}"
     return RepairAnswer(
         plan, usage["prompt_tokens"], usage["completion_tokens"],
         usage.get("prompt_cache_hit_tokens", 0), failure,
     )
 
 
+def check_inventory(stock: dict, orders: list, fulfilled_orders: list) -> int:
+    fulfilled = sum(quantity for order, quantity in orders if order in fulfilled_orders)
+    return int(min(stock.values()) < 0 or sum(stock.values()) + fulfilled != sum(q for _, q in orders))
+
+
+async def run_native_window(window, size, delay):
+    """Baseline: unprotected read-modify-write, last writer wins (no versions)."""
+    orders = list(window.orders.items())[:size]
+    primary = max(qty for _, qty in orders)
+    stock = {"primary": primary, "backup": sum(qty for _, qty in orders) - primary}
+    records = {}
+    queries = 0
+    simultaneous = asyncio.Barrier(size)
+    first_written = asyncio.Event()
+    graph = StateGraph(GraphState)
+
+    def branch(index, order, quantity):
+        async def body(state):
+            nonlocal queries
+            queries += 1
+            snapshot = dict(stock)
+            await asyncio.sleep(delay)
+            plan = allocate(quantity, snapshot["primary"], snapshot["backup"])
+            if plan is None:
+                raise ValueError("Replay workload must have enough inventory for every invoice")
+            await simultaneous.wait()
+            if index:
+                await first_written.wait()
+            for key, amount in plan.items():
+                stock[key] = snapshot[key] - amount  # overwrite from a stale snapshot
+            records[order] = plan
+            if index == 0:
+                first_written.set()
+
+        name = f"order_{index:02}"
+        body.__name__ = name
+        graph.add_node(name, body)
+        graph.add_edge(START, name)
+        graph.add_edge(name, END)
+
+    for index, (order, quantity) in enumerate(orders):
+        branch(index, order, quantity)
+    start = time.perf_counter()
+    await asyncio.wait_for(graph.compile().ainvoke({"commits": []}), timeout=90)
+    elapsed = (time.perf_counter() - start) * 1000
+    fulfilled_orders = [order for order, plan in records.items() if sum(plan.values()) == window.orders[order]]
+    return {
+        "window": f"{window.day}/{window.sku}", "arm": "native", "agents": size,
+        "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
+        "fulfilled_orders": fulfilled_orders,
+        "violations": check_inventory(stock, orders, fulfilled_orders),
+        "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": 0, "merged": 0,
+        "recovery_ms": [], "tokens": 0, "cached_tokens": 0,
+    }
+
+
 async def run_window(path, window, size, arm, delay, use_model):
+    if arm == "native":
+        return await run_native_window(window, size, delay)
     orders = list(window.orders.items())[:size]
     total = sum(qty for _, qty in orders)
     primary = max(qty for _, qty in orders)
     scope = f"{window.day}/{window.sku}/{arm}/{size}"
     store = await SQLiteStore.open(path, scope, {"primary": primary, "backup": total - primary})
-    coordinator = CommitCoordinator(store, constraints=[
-        lambda candidate: "inventory is insufficient" if min(candidate.values()) < 0 else None,
-    ])
+    coordinator = CommitCoordinator(
+        store,
+        constraints=[
+            lambda candidate: "inventory is insufficient" if min(candidate.values()) < 0 else None,
+        ],
+        merger=QuotaMerger() if arm in ("merge_only", "local_repair") else None,
+    )
     first_committed = asyncio.Event()
     simultaneous = asyncio.Barrier(size)
+    serial = asyncio.Lock()
     queries = 0
+    merge_results = []
 
     @tool
     async def catalog(sku: str) -> str:
@@ -175,16 +267,15 @@ async def run_window(path, window, size, arm, delay, use_model):
         async def repair(request):
             if arm == "full_rerun":
                 reference = await catalog.ainvoke({"sku": window.sku})
-            else:
-                prior = [{"role": "user", "content": str(message.content)} for message in request.messages]
             current = request.current
             if use_model:
                 latest = f"Current inventory is {current}."
                 if arm == "full_rerun":
                     messages = [{"role": "user", "content": f"{task_text(reference)} {latest}"}]
                 else:
-                    messages = [*prior, {"role": "user", "content": latest}]
-                return await asyncio.to_thread(live_model, messages)
+                    prior = "\n\n".join(str(message.content) for message in request.messages)
+                    messages = [{"role": "user", "content": f"{prior} {latest}"}]
+                return await call_model(messages)
             return RepairAnswer(allocate(quantity, current["primary"], current["backup"]))
 
         async def body(state):
@@ -199,24 +290,53 @@ async def run_window(path, window, size, arm, delay, use_model):
             if plan is None:
                 raise ValueError("Replay workload must have enough inventory for every invoice")
             attempt.remember([HumanMessage(content=task_text(response["messages"][0].content))], plan)
-            if count == 1:
+            if arm != "two_pl" and count == 1:
                 await simultaneous.wait()
                 if index:
                     await first_committed.wait()
             return await apply(attempt, plan)
 
-        name = f"order_{index:02}"
-        body.__name__ = name
-        policy = RecoveryPolicy(lambda state: Intent(order, {"quantity": quantity, "sku": window.sku}), repair, apply)
-        decorated = concurrent_node(coordinator, recovery=policy)(body)
-
-        async def execute(state):
-            update = await decorated(state)
+        async def merge_body(state):
+            tracker = await coordinator.begin()
+            first, second = tracker["primary"], tracker["backup"]
+            await catalog.ainvoke({"sku": window.sku})
+            plan = allocate(quantity, first, second)
+            if plan is None:
+                raise ValueError("Replay workload must have enough inventory for every invoice")
+            for key, amount in plan.items():
+                if amount:
+                    tracker.add(key, -amount)
+            await simultaneous.wait()
+            if index:
+                await first_committed.wait()
+            result = await coordinator.commit(tracker)
+            merge_results.append({"order": order, "status": result.status})
             if index == 0:
                 first_committed.set()
-            return update
 
-        graph.add_node(name, execute)
+        name = f"order_{index:02}"
+        if arm == "merge_only":
+            merge_body.__name__ = name
+            graph.add_node(name, merge_body)
+        else:
+            body.__name__ = name
+            policy = RecoveryPolicy(
+                lambda state: Intent(order, {"quantity": quantity, "sku": window.sku}),
+                repair, apply, repair_timeout=30,
+            )
+            decorated = concurrent_node(coordinator, recovery=policy)(body)
+
+            async def execute(state):
+                if arm == "two_pl":
+                    async with serial:
+                        update = await decorated(state)
+                else:
+                    update = await decorated(state)
+                if index == 0:
+                    first_committed.set()
+                return update
+
+            graph.add_node(name, execute)
         graph.add_edge(START, name)
         graph.add_edge(name, END)
 
@@ -224,22 +344,29 @@ async def run_window(path, window, size, arm, delay, use_model):
         branch(index, order, quantity)
     compiled = graph.compile()
     start = time.perf_counter()
-    result = await asyncio.wait_for(compiled.ainvoke({"commits": []}), timeout=90)
+    result = await asyncio.wait_for(compiled.ainvoke({"commits": []}), timeout=180)
     elapsed = (time.perf_counter() - start) * 1000
     stock = (await store.snapshot()).state
-    fulfilled_orders, quantity_fulfilled = [], 0
-    for order, quantity in orders:
-        record = await store.record("orders", order)
-        if record is not None and sum(record.values()) == quantity:
-            fulfilled_orders.append(order)
-            quantity_fulfilled += quantity
+    if arm == "merge_only":
+        fulfilled_orders = [entry["order"] for entry in merge_results if entry["status"] in {"committed", "merged"}]
+    else:
+        fulfilled_orders = []
+        for order, quantity in orders:
+            record = await store.record("orders", order)
+            if record is not None and sum(record.values()) == quantity:
+                fulfilled_orders.append(order)
     recoveries = [entry["recovery"] for entry in result["commits"] if "initial_attempt" in entry]
+    merged = sum(1 for entry in result["commits"] if entry["status"] == "merged")
+    merged += sum(1 for entry in merge_results if entry["status"] == "merged")
+    conflicts = len(recoveries) if arm != "merge_only" else sum(
+        1 for entry in merge_results if entry["status"] == "conflict"
+    )
     return {
         "window": f"{window.day}/{window.sku}", "arm": arm, "agents": size,
         "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
         "fulfilled_orders": fulfilled_orders,
-        "violations": int(min(stock.values()) < 0 or sum(stock.values()) + quantity_fulfilled != total),
-        "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": len(recoveries),
+        "violations": check_inventory(stock, orders, fulfilled_orders),
+        "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": conflicts, "merged": merged,
         "recovery_ms": [run["duration_ms"] for run in recoveries],
         "tokens": sum(run["input_tokens"] + run["output_tokens"] for run in recoveries),
         "cached_tokens": sum(run["cached_tokens"] for run in recoveries),
@@ -258,6 +385,7 @@ def summary(results):
         report[f"{arm}/{size}"] = {
             "windows": len(rows), "orders": completed, "offered": len(rows) * size,
             "violations": sum(row["violations"] for row in rows),
+            "merged": sum(row["merged"] for row in rows),
             "orders_per_second": completed * 1000 / sum(times),
             "p95_ms": times[-1 - (len(times) // 20)],
             "median_recovery_ms": statistics.median(recovery) if recovery else None,
@@ -276,9 +404,10 @@ async def main(args):
             candidates = [window for window in workload if len(window.orders) >= size][:args.windows]
             if len(candidates) < args.windows:
                 raise ValueError(f"Found only {len(candidates)} windows with {size} orders")
+            arms = _MODEL_ARMS if args.model else _BASELINE_ARMS
             for index, window in enumerate(candidates):
-                arms = ("local_repair", "full_rerun")
-                for arm in (arms if index % 2 == 0 else reversed(arms)):
+                ordered = arms[index % len(arms):] + arms[:index % len(arms)]
+                for arm in ordered:
                     results.append(await run_window(path, window, size, arm, args.tool_delay, args.model))
     with args.dataset.open("rb") as dataset:
         digest = hashlib.file_digest(dataset, "sha256").hexdigest()
