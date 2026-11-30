@@ -53,6 +53,7 @@ class RepairAnswer:
     output_tokens: int = 0
     cached_tokens: int = 0
     failure: str | None = None
+    retryable: bool = True
 
 
 @dataclass(frozen=True)
@@ -366,6 +367,9 @@ class IncrementalRepairer:
                     output_tokens += answer.output_tokens
                     cached_tokens += answer.cached_tokens
                     if answer.failure is not None:
+                        if not answer.retryable:
+                            attempt.tracker._closed = True
+                            return report(result, answer.failure)
                         raise ProposalRejected(answer.failure)
                     if answer.plan is None:
                         return report(result, "no_valid_plan")

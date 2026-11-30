@@ -8,7 +8,9 @@
 2. 用 `@concurrent_node(coordinator, recovery=policy)` 包装异步节点。节点通过 `current_attempt().tracker` 记录读写，通过 `attempt.remember(messages, proposal)` 保留公开消息和原提案。图状态的 `commits` 字段使用 `Annotated[list[dict], merge_commit_records]`。如果提交图更新包含消息，用 LangGraph 的 `add_messages` 和稳定消息 ID。
 3. 在这个节点内调用 `ToolNode(..., awrap_tool_call=ToolStagingProxy(registrations))`。用 `ReadTool(())` 声明不可变数据，用 `ReadTool(("stock",))` 声明依赖字段版本的结果。默认的 `ReadTool()` 只在当前尝试中提供结果，修补代码按需重新查询。写工具在 `WriteTool(stage)` 里自行校验参数并生成待写操作，也可直接调用 `attempt.stage(call_id, build)`。
 
-`repair(request)` 返回 `RepairAnswer(plan)`，其中提案是 JSON 值。用 `RepairAnswer(None)` 表示业务无解，用 `ProposalRejected` 拒绝可修正的提案。异步 `apply(attempt, plan)` 校验业务目标，登记这轮读写和待写操作，并返回修补后的图更新。单轮修补默认最长 15 秒，最多两轮。仍有版本竞争时，节点最多再整轮运行一次，持有最长 15 秒的 scope 提交租约。
+`repair(request)` 返回 `RepairAnswer(plan)`，其中提案是 JSON 值。用 `RepairAnswer(None)` 表示业务无解，用 `ProposalRejected` 拒绝可修正的提案。若重试预算已经耗尽，用 `RepairAnswer(None, failure="原因", retryable=False)` 结束恢复并保留失败原因。异步 `apply(attempt, plan)` 校验业务目标，登记这轮读写和待写操作，并返回修补后的图更新。
+
+`repair_timeout` 默认 15 秒，覆盖单轮的 `repair` 和 `apply`，最多两轮。候选校验和提交耗时另计。仍有版本竞争时，运行时可以申请独占租约整轮重跑一次。租约获取有独立的等待预算，获取后最长持有 15 秒。模型评测还为整次恢复设置共享请求预算，零售每笔订单 30 秒，Python 每个案例 120 秒。限流等瞬时错误优先按服务端 `Retry-After` 等待，否则使用短退避。等待计入剩余时间，超出时限就结束重试。已发出的请求可能缺少服务端用量，报告里的 `model_usage_unknown` 记录这类请求数，`tokens` 为已知用量之和。
 
 修补只复用依赖仍有效、记录完整的工具消息。遇到过期或未追踪的工具输出时，传给修补器的消息从该工具轮次起截断，避免后续总结继续引用旧事实。
 
@@ -41,6 +43,8 @@ python -m benchmarks.python_replay data/git_good_bench.csv --cache data/replay-c
 
 竞争微基准无需外部数据，用确定性模拟 Agent 测定纯系统开销。$N \in \{2,4,8,16\}$ 个 Agent 并发扣减共享配额槽，`--hotspot` 控制热点槽冲突率，`--delay` 模拟推理时延。五个对照方案共享同一份种子负载：`native`（无版本保护的共享字典读写，最后写入覆盖）、`two_pl`（悲观锁串行化整个读、推理与提交）、`full_rerun`（朴素乐观重跑）、`merge_only`（仅确定性合并消融，无修补）和 `local_repair`（完整系统）。
 
-零售脚本从真实订单生成竞争窗口，同一窗口、初始库存和任务目标在五个对照方案间轮换执行。库存和工具时延是实验参数。追加 `--model` 并配置 `DEEPSEEK_API_KEY` 可跑两个 Agent 的真实模型对照（`local_repair` 对 `full_rerun`），默认模型为 `deepseek-flash`。兼容的 Chat Completions 服务可通过 `AGENTOS_MODEL_BASE_URL` 和 `AGENTOS_MODEL_ID` 配置。
+零售脚本从真实订单生成竞争窗口，同一窗口、初始库存和任务目标在五个对照方案间轮换执行。追加 `--model` 并配置 `DEEPSEEK_API_KEY` 可跑两订单配对实验。三个方案共用初始分配和合并配置。`full_rerun` 重新查询商品目录后生成分配，`local_repair` 复用有效目录信息并修订原分配，`rule_first` 用零售分配规则重算，单独衡量规则节省的模型调用。默认模型为 `deepseek-flash`，可通过 `AGENTOS_MODEL_BASE_URL` 和 `AGENTOS_MODEL_ID` 配置兼容的 Chat Completions 服务。
 
-代码脚本重放公开 Git 冲突，记录候选语法检查、发布版本和与历史解法的 AST 匹配。追加 `--model` 可用模型尝试修补冲突块。需要项目级回归时，通过 `python_validator` 配置该项目的测试命令。 [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) · [GitGoodBench Lite](https://huggingface.co/datasets/JetBrains/git_good_bench)
+代码脚本重放公开 Git 冲突。追加 `--model` 后，每个案例轮换执行局部冲突块修补和整文件模型合并。每组最多 3 次模型请求，每次最多 8,192 输出 Token。局部方案按冲突块分批，截断时视剩余请求预算拆批，所有块拼齐后才校验和发布。结果记录模型调用、截断、耗时、发布版本和与历史解法的 AST 匹配。默认重放校验 Python 语法。 [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) · [GitGoodBench Lite](https://huggingface.co/datasets/JetBrains/git_good_bench)
+
+需要项目级回归时，追加 `--pytest-project "案例ID=本地项目目录"`，可按案例重复提供。为同一案例提供与历史合并版本对应的受信检出，并预先准备好该项目的测试依赖。两组都在检出的临时副本中替换目标文件，运行 `python -m pytest -q`，每次测试限时 60 秒。报告区分语法校验和 `pytest` 验收。项目测试会执行候选代码，应在适用于该代码的隔离环境中运行。

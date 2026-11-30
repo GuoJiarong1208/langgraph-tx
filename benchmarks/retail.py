@@ -13,11 +13,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, TypedDict
-from urllib.request import Request, urlopen
 from xml.etree.ElementTree import iterparse
 from zipfile import ZipFile
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -27,10 +26,12 @@ from agentos import (
     RepairAnswer, SQLiteStore, ToolStagingProxy, concurrent_node, current_attempt,
     merge_commit_records,
 )
+from benchmarks.model import ModelBudget
 
 _XML = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _SOURCE = "https://archive.ics.uci.edu/dataset/502/online+retail+ii"
-_MODEL_ARMS = ("local_repair", "full_rerun")
+_MODEL_ARMS = ("local_repair", "full_rerun", "rule_first")
+_MODEL_SECONDS = 30
 _BASELINE_ARMS = ("native", "two_pl", "full_rerun", "merge_only", "local_repair")
 
 
@@ -86,66 +87,6 @@ def allocate(quantity: int, primary: int, backup: int) -> dict | None:
         return None
     from_primary = min(primary, quantity)
     return {"primary": from_primary, "backup": quantity - from_primary}
-
-
-async def call_model(messages: list[dict], max_tokens: int = 120, attempts: int = 3) -> RepairAnswer:
-    """Call the relay model, retrying transient null/failed responses while counting tokens."""
-    totals = [0, 0, 0]
-    failure: str | None = "no attempts"
-    for attempt in range(attempts):
-        try:
-            answer = await asyncio.to_thread(live_model, messages, max_tokens)
-        except RuntimeError as exc:
-            answer = RepairAnswer(None, failure=str(exc))
-        totals[0] += answer.input_tokens
-        totals[1] += answer.output_tokens
-        totals[2] += answer.cached_tokens
-        failure = answer.failure
-        if answer.plan is not None:
-            return RepairAnswer(answer.plan, *totals)
-        await asyncio.sleep(1 + attempt)
-    return RepairAnswer(None, *totals, failure)
-
-
-def live_model(messages: list[dict], max_tokens: int = 120) -> RepairAnswer:
-    base_url = os.environ.get("AGENTOS_MODEL_BASE_URL", "https://api.deepseek.com").rstrip("/")
-    model = os.environ.get("AGENTOS_MODEL_ID", "deepseek-flash")
-    payload = {
-        "model": model, "messages": messages, "temperature": 0,
-        "max_tokens": max_tokens, "response_format": {"type": "json_object"},
-    }
-    if base_url == "https://api.deepseek.com":
-        payload["thinking"] = {"type": "disabled"}
-    request = Request(
-        f"{base_url}/chat/completions", json.dumps(payload).encode(),
-        {"Authorization": f"Bearer {os.environ['DEEPSEEK_API_KEY']}", "Content-Type": "application/json"},
-    )
-    try:
-        for attempt in range(3):
-            try:
-                with urlopen(request, timeout=60) as response:
-                    data = json.load(response)
-                break
-            except (OSError, TimeoutError):
-                if attempt == 2:
-                    raise
-                time.sleep(1 + attempt)
-    except TimeoutError:
-        raise
-    except OSError as exc:
-        raise RuntimeError("Model request failed") from exc
-    usage = data["usage"]
-    content = data["choices"][0]["message"]["content"]
-    try:
-        plan = json.loads(content)
-        failure = None if plan is not None else f"Model returned null: {content[:120]!r}"
-    except (ValueError, TypeError):
-        plan = None
-        failure = f"Model returned malformed JSON: {content[:120]!r}"
-    return RepairAnswer(
-        plan, usage["prompt_tokens"], usage["completion_tokens"],
-        usage.get("prompt_cache_hit_tokens", 0), failure,
-    )
 
 
 def check_inventory(stock: dict, orders: list, fulfilled_orders: list) -> int:
@@ -217,13 +158,14 @@ async def run_window(path, window, size, arm, delay, use_model):
         constraints=[
             lambda candidate: "inventory is insufficient" if min(candidate.values()) < 0 else None,
         ],
-        merger=QuotaMerger() if arm in ("merge_only", "local_repair") else None,
+        merger=QuotaMerger() if use_model or arm in ("merge_only", "local_repair") else None,
     )
     first_committed = asyncio.Event()
     simultaneous = asyncio.Barrier(size)
     serial = asyncio.Lock()
     queries = 0
     merge_results = []
+    budgets = {}
 
     @tool
     async def catalog(sku: str) -> str:
@@ -238,6 +180,7 @@ async def run_window(path, window, size, arm, delay, use_model):
 
     def branch(index, order, quantity):
         count = 0
+        budget = budgets[order] = ModelBudget(_MODEL_SECONDS)
 
         def task_text(reference):
             return (
@@ -265,31 +208,55 @@ async def run_window(path, window, size, arm, delay, use_model):
             attempt.stage("order", finalized)
 
         async def repair(request):
-            if arm == "full_rerun":
-                reference = await catalog.ainvoke({"sku": window.sku})
             current = request.current
-            if use_model:
-                latest = f"Current inventory is {current}."
+            if not use_model or arm == "rule_first":
                 if arm == "full_rerun":
-                    messages = [{"role": "user", "content": f"{task_text(reference)} {latest}"}]
-                else:
-                    prior = "\n\n".join(str(message.content) for message in request.messages)
-                    messages = [{"role": "user", "content": f"{prior} {latest}"}]
-                return await call_model(messages)
-            return RepairAnswer(allocate(quantity, current["primary"], current["backup"]))
+                    await catalog.ainvoke({"sku": window.sku})
+                return RepairAnswer(allocate(quantity, current["primary"], current["backup"]))
+
+            budget.start()
+            reference = None
+            if arm == "local_repair":
+                reference = next(
+                    (message.content for message in request.messages if isinstance(message, ToolMessage)), None,
+                )
+            if reference is None:
+                reference = await catalog.ainvoke({"sku": window.sku})
+            prompt = f"{task_text(reference)} Current inventory is {json.dumps(current)}."
+            if arm == "local_repair":
+                prompt += (
+                    f" Revise the prior allocation {json.dumps(request.original_proposal)}."
+                    f" Conflict: {request.conflict.reason}. Preserve allocations that still work."
+                )
+            known_before = budget.usage
+            while True:
+                answer = await budget.request(prompt, 120)
+                if answer.failure is None or not answer.retryable or answer.failure == "model_output_truncated":
+                    break
+                if not budget.requests_left:
+                    break
+            tokens = (after - before for after, before in zip(budget.usage, known_before))
+            return RepairAnswer(answer.plan, *tokens, failure=answer.failure, retryable=False)
 
         async def body(state):
             nonlocal count
             count += 1
+            if use_model and count > 1:
+                raise ProposalRejected("paired_recovery_exhausted")
             attempt = current_attempt()
             first, second = attempt.tracker["primary"], attempt.tracker["backup"]
-            response = await tool_node.ainvoke([{
+            call = {
                 "name": "catalog", "args": {"sku": window.sku}, "id": "catalog", "type": "tool_call",
-            }])
+            }
+            response = await tool_node.ainvoke([call])
             plan = allocate(quantity, first, second)
             if plan is None:
                 raise ValueError("Replay workload must have enough inventory for every invoice")
-            attempt.remember([HumanMessage(content=task_text(response["messages"][0].content))], plan)
+            attempt.remember([
+                HumanMessage(content=f"Fulfill {quantity} items of {window.sku}."),
+                AIMessage(content="", tool_calls=[call]),
+                *response["messages"],
+            ], plan)
             if arm != "two_pl" and count == 1:
                 await simultaneous.wait()
                 if index:
@@ -322,7 +289,7 @@ async def run_window(path, window, size, arm, delay, use_model):
             body.__name__ = name
             policy = RecoveryPolicy(
                 lambda state: Intent(order, {"quantity": quantity, "sku": window.sku}),
-                repair, apply, repair_timeout=30,
+                repair, apply, repair_timeout=_MODEL_SECONDS,
             )
             decorated = concurrent_node(coordinator, recovery=policy)(body)
 
@@ -361,6 +328,7 @@ async def run_window(path, window, size, arm, delay, use_model):
     conflicts = len(recoveries) if arm != "merge_only" else sum(
         1 for entry in merge_results if entry["status"] == "conflict"
     )
+    model_reports = [budget.report() for budget in budgets.values()]
     return {
         "window": f"{window.day}/{window.sku}", "arm": arm, "agents": size,
         "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
@@ -368,8 +336,11 @@ async def run_window(path, window, size, arm, delay, use_model):
         "violations": check_inventory(stock, orders, fulfilled_orders),
         "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": conflicts, "merged": merged,
         "recovery_ms": [run["duration_ms"] for run in recoveries],
-        "tokens": sum(run["input_tokens"] + run["output_tokens"] for run in recoveries),
-        "cached_tokens": sum(run["cached_tokens"] for run in recoveries),
+        **{key: sum(report[key] for report in model_reports) for key in ModelBudget(_MODEL_SECONDS).report()},
+        "recovery_failures": {
+            entry["operation_id"]: entry["recovery"]["failure"]
+            for entry in result["commits"] if entry["recovery"]["failure"] is not None
+        },
     }
 
 
@@ -385,12 +356,16 @@ def summary(results):
         report[f"{arm}/{size}"] = {
             "windows": len(rows), "orders": completed, "offered": len(rows) * size,
             "violations": sum(row["violations"] for row in rows),
+            "hard_conflicts": sum(row["hard_conflicts"] for row in rows),
             "merged": sum(row["merged"] for row in rows),
             "orders_per_second": completed * 1000 / sum(times),
             "p95_ms": times[-1 - (len(times) // 20)],
             "median_recovery_ms": statistics.median(recovery) if recovery else None,
             "queries": sum(row["queries"] for row in rows), "tokens": sum(row["tokens"] for row in rows),
             "cached_tokens": sum(row["cached_tokens"] for row in rows),
+            "model_calls": sum(row.get("model_calls", 0) for row in rows),
+            "model_usage_unknown": sum(row.get("model_usage_unknown", 0) for row in rows),
+            "truncations": sum(row.get("truncations", 0) for row in rows),
         }
     return report
 
