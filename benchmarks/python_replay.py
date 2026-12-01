@@ -41,7 +41,11 @@ _PYTEST_SECONDS = 60
 def fetch(url: str, cache: Path) -> bytes:
     path = cache / hashlib.sha256(url.encode()).hexdigest()
     if not path.exists():
-        with urlopen(Request(url, headers={"User-Agent": "AgentOS-replay"}), timeout=10) as response:
+        headers = {"User-Agent": "AgentOS-replay"}
+        token = os.environ.get("GITHUB_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        with urlopen(Request(url, headers=headers), timeout=10) as response:
             data = response.read(2_000_001)
         if len(data) > 2_000_000:
             raise ValueError("Source exceeds replay size limit")
@@ -296,7 +300,7 @@ async def main(args):
     paired_conflicts = []
     incomplete_cases = 0
     with tempfile.TemporaryDirectory(prefix="agentos-code-replay-") as directory:
-        for index, row in enumerate(cases[:args.limit]):
+        for index, row in enumerate(cases[getattr(args, "skip", 0):][:args.limit]):
             try:
                 path, contents = await asyncio.to_thread(load_replay, row, args.cache)
                 ast.parse(contents[3])
@@ -365,6 +369,7 @@ if __name__ == "__main__":
     parser.add_argument("--cache", type=Path, required=True, help="Directory for public source files")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--skip", type=int, default=0, help="Number of matching rows to skip before taking --limit")
     parser.add_argument("--model", action="store_true", help="Compare local block repair with whole-file model merge")
     parser.add_argument(
         "--pytest-project", action="append", type=parse_pytest_project, default=[], metavar="CASE_ID=DIRECTORY",
@@ -373,6 +378,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.model and not os.environ.get("DEEPSEEK_API_KEY"):
         parser.error("--model requires DEEPSEEK_API_KEY")
+    if args.skip < 0 or args.limit < 1:
+        parser.error("--skip must be nonnegative and --limit must be positive")
     if len(dict(args.pytest_project)) != len(args.pytest_project):
         parser.error("--pytest-project may only be provided once per case ID")
     asyncio.run(main(args))

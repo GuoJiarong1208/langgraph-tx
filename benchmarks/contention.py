@@ -38,25 +38,43 @@ class Slots(TypedDict):
     commits: Annotated[list[dict], merge_commit_records]
 
 
-def build_workload(seed: int, size: int, trial: int, slots: int, hotspot: float, max_delta: int) -> list:
+def build_workload(seed: int, size: int, trial: int, slots: int, hotspot: float, max_delta: int, split: bool = False) -> list:
     rng = random.Random(f"{seed}/{size}/{trial}")
     cold = max(slots - 1, 1)
     ops = []
     for _ in range(size):
-        target = "slot_0" if rng.random() < hotspot else f"slot_{1 + rng.randrange(cold)}"
+        if split:
+            # Every agent allocates its delta across slot_0 (preferred) and slot_1 (backup).
+            target = "slot_0"
+        else:
+            target = "slot_0" if rng.random() < hotspot else f"slot_{1 + rng.randrange(cold)}"
         ops.append((target, rng.randint(1, max_delta)))
     return ops
 
 
-def initial_slots(ops: list, slots: int, max_delta: int, ratio: float) -> dict:
-    hot_demand = sum(delta for target, delta in ops if target == "slot_0")
+def initial_slots(ops: list, slots: int, max_delta: int, ratio: float, split: bool = False) -> dict:
     state = {f"slot_{index}": max_delta * len(ops) * 2 for index in range(slots)}
-    state["slot_0"] = int(hot_demand * ratio)
+    if split:
+        # Total stock exactly covers total demand; the preferred slot holds only a share.
+        demand = sum(delta for _, delta in ops)
+        state["slot_0"] = int(demand * ratio)
+        state["slot_1"] = demand - state["slot_0"]
+    else:
+        hot_demand = sum(delta for target, delta in ops if target == "slot_0")
+        state["slot_0"] = int(hot_demand * ratio)
     return state
 
 
-async def run_trial(path, arm, size, trial, ops, initial, delay, retries):
-    scope = f"{arm}/{size}/{trial}"
+def split_plan(delta: int, primary: int, backup: int) -> dict | None:
+    """Allocate a delta across the preferred and backup slot, like the retail allocation."""
+    if primary + backup < delta:
+        return None
+    from_primary = min(primary, delta)
+    return {"slot_0": from_primary, "slot_1": delta - from_primary}
+
+
+async def run_trial(path, arm, size, trial, ops, initial, delay, retries, split=False):
+    scope = f"{arm}/{size}/{trial}" + ("/split" if split else "")
     amounts = {}
     statuses = {}
     stock = dict(initial)  # native arm only
@@ -158,10 +176,102 @@ async def run_trial(path, arm, size, trial, ops, initial, delay, retries):
         body.__name__ = f"agent_{index}"
         return concurrent_node(coordinator, recovery=policy)(body)
 
-    factories = {
+    def make_native_split(index, target, delta):
+        async def body(state):
+            snapshot = dict(stock)
+            await asyncio.sleep(delay)
+            plan = split_plan(delta, snapshot["slot_0"], snapshot["slot_1"])
+            for key, amount in plan.items():
+                stock[key] = snapshot[key] - amount  # stale split: last writer wins
+            amounts[index] = delta
+        body.__name__ = f"agent_{index}"
+        return body
+
+    def make_two_pl_split(index, target, delta):
+        async def body(state):
+            async with serial:
+                tracker = await coordinator.begin()
+                plan = split_plan(delta, tracker["slot_0"], tracker["slot_1"])
+                await asyncio.sleep(delay)
+                for key, amount in plan.items():
+                    if amount:
+                        tracker.add(key, -amount)
+                result = await coordinator.commit(tracker)
+                amounts[index] = delta if result.ok else 0
+        body.__name__ = f"agent_{index}"
+        return body
+
+    def make_naive_split(index, target, delta):
+        async def body(state):
+            for retry in range(retries + 1):
+                tracker = await coordinator.begin()
+                plan = split_plan(delta, tracker["slot_0"], tracker["slot_1"])
+                await asyncio.sleep(delay)
+                for key, amount in plan.items():
+                    if amount:
+                        tracker.add(key, -amount)
+                result = await coordinator.commit(tracker)
+                if result.ok:
+                    naive_attempts[index] = retry
+                    amounts[index] = delta
+                    return
+            naive_attempts[index] = retries
+            amounts[index] = 0
+        body.__name__ = f"agent_{index}"
+        return body
+
+    def make_merge_only_split(index, target, delta):
+        async def body(state):
+            tracker = await coordinator.begin()
+            plan = split_plan(delta, tracker["slot_0"], tracker["slot_1"])
+            await asyncio.sleep(delay)
+            for key, amount in plan.items():
+                if amount:
+                    tracker.add(key, -amount)
+            result = await coordinator.commit(tracker)
+            statuses[index] = result.status
+            amounts[index] = delta if result.ok else 0
+        body.__name__ = f"agent_{index}"
+        return body
+
+    def make_local_repair_split(index, target, delta):
+        async def body(state):
+            attempt = current_attempt()
+            primary, backup = attempt.tracker["slot_0"], attempt.tracker["slot_1"]
+            await asyncio.sleep(delay)
+            plan = split_plan(delta, primary, backup)
+            attempt.remember(
+                [HumanMessage(content=f"Allocate {delta} across slot_0={primary} and slot_1={backup}.")],
+                plan,
+            )
+            for key, amount in plan.items():
+                if amount:
+                    attempt.tracker.add(key, -amount)
+
+        async def repair(request):
+            current = request.current
+            return RepairAnswer(split_plan(delta, current["slot_0"], current["slot_1"]))
+
+        async def apply(attempt, plan):
+            for key, amount in plan.items():
+                if amount:
+                    attempt.tracker.add(key, -amount)
+
+        policy = RecoveryPolicy(
+            lambda state: Intent(f"agent_{index}", {"delta": delta}), repair, apply,
+        )
+        body.__name__ = f"agent_{index}"
+        return concurrent_node(coordinator, recovery=policy)(body)
+
+    quota_factories = {
         "native": make_native, "two_pl": make_two_pl, "naive_occ": make_naive_occ,
         "merge_only": make_merge_only, "local_repair": make_local_repair,
     }
+    split_factories = {
+        "native": make_native_split, "two_pl": make_two_pl_split, "naive_occ": make_naive_split,
+        "merge_only": make_merge_only_split, "local_repair": make_local_repair_split,
+    }
+    factories = split_factories if split else quota_factories
     naive_attempts = {}
     for index, (target, delta) in enumerate(ops):
         node = factories[arm](index, target, delta)
@@ -199,6 +309,7 @@ async def run_trial(path, arm, size, trial, ops, initial, delay, retries):
         )
     return {
         "arm": arm, "agents": size, "trial": trial, "elapsed_ms": elapsed,
+        "workload": "split" if split else "quota",
         "fulfilled": fulfilled, "offered": size, "violations": violations,
         "conflicts": conflicts, "merged": merged, "retries": retries_spent,
         "extra_inference_ms": retries_spent * delay * 1000,
@@ -239,17 +350,20 @@ async def main(args):
         path = Path(directory) / "contention.db"
         for size in args.agents:
             for trial in range(args.trials):
-                ops = build_workload(args.seed, size, trial, args.slots, args.hotspot, args.max_delta)
-                initial = initial_slots(ops, args.slots, args.max_delta, args.capacity_ratio)
+                ops = build_workload(
+                    args.seed, size, trial, args.slots, args.hotspot, args.max_delta, args.split,
+                )
+                initial = initial_slots(ops, args.slots, args.max_delta, args.capacity_ratio, args.split)
                 for arm in ARMS:
                     results.append(await run_trial(
-                        path, arm, size, trial, ops, initial, args.delay, args.retries,
+                        path, arm, size, trial, ops, initial, args.delay, args.retries, args.split,
                     ))
     report = {
         "scenario": "contention",
         "arms": list(ARMS),
         "seed": args.seed,
         "slots": args.slots,
+        "workload": "split" if args.split else "quota",
         "synthetic_inference_delay_seconds": args.delay,
         "hotspot_probability": args.hotspot,
         "max_delta": args.max_delta,
@@ -271,6 +385,7 @@ if __name__ == "__main__":
     parser.add_argument("--hotspot", type=float, default=0.6)
     parser.add_argument("--max-delta", type=int, default=5)
     parser.add_argument("--capacity-ratio", type=float, default=0.6)
+    parser.add_argument("--split", action="store_true", help="Allocation workload: every agent splits its delta across a preferred and a backup slot")
     parser.add_argument("--retries", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, required=True)
