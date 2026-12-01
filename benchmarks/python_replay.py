@@ -299,7 +299,7 @@ async def main(args):
     projects = dict(args.pytest_project)
     paired_conflicts = []
     incomplete_cases = 0
-    with tempfile.TemporaryDirectory(prefix="agentos-code-replay-") as directory:
+    with tempfile.TemporaryDirectory(prefix="agentos-code-replay-", ignore_cleanup_errors=True) as directory:
         for index, row in enumerate(cases[getattr(args, "skip", 0):][:args.limit]):
             try:
                 path, contents = await asyncio.to_thread(load_replay, row, args.cache)

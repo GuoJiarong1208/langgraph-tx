@@ -98,26 +98,35 @@ class HTTPDestination:
 
 
 def _file_path(root: Path, target: str, revision: int, content: str) -> Path:
-    name = sha256(target.encode()).hexdigest()
-    digest = sha256(content.encode()).hexdigest()
+    name = sha256(target.encode()).hexdigest()[:16]
+    digest = sha256(content.encode()).hexdigest()[:16]
     return root / name / f"{revision}-{digest}.py"
+
+
+def _os_path(path: Path) -> str:
+    """Return a path string that survives the 260-character MAX_PATH limit on Windows."""
+    text = str(path)
+    if os.name == "nt" and len(text) > 240 and not text.startswith("\\\\?\\"):
+        return "\\\\?\\" + text
+    return text
 
 
 def _export(root: Path, target: str, revision: int, content: str) -> Path:
     path = _file_path(root, target, revision, content)
     data = content.encode()
-    if path.is_file() and path.read_bytes() == data:
+    final = _os_path(path)
+    if os.path.isfile(final) and open(final, "rb").read() == data:
         return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Keep the temporary name short: the hashed final name can already approach
-    # the Windows 260-character MAX_PATH limit inside long temporary directories.
+    os.makedirs(_os_path(path.parent), exist_ok=True)
+    # Keep the temporary name short: hashed final names already approach MAX_PATH.
     temporary = path.parent / f".{uuid4().hex}.tmp"
+    temporary_os = _os_path(temporary)
     try:
-        with temporary.open("xb") as output:
+        with open(temporary_os, "xb") as output:
             output.write(data)
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temporary, path)
+        os.replace(temporary_os, final)
         if os.name == "posix":
             fd = os.open(path.parent, os.O_RDONLY)
             try:
@@ -125,7 +134,8 @@ def _export(root: Path, target: str, revision: int, content: str) -> Path:
             finally:
                 os.close(fd)
     finally:
-        temporary.unlink(missing_ok=True)
+        if os.path.exists(temporary_os):
+            os.remove(temporary_os)
     return path
 
 
@@ -175,7 +185,8 @@ class DeliveryWorker:
         revision = snapshot.versions[field]
         path = _file_path(self.export_root, target, revision, content)
         expected = content.encode()
-        if path.is_file() and path.read_bytes() == expected:
+        candidate = _os_path(path)
+        if os.path.isfile(candidate) and open(candidate, "rb").read() == expected:
             return path
         # Restore a lost export from the committed version, once that version was published.
         for job in await self.deliveries():
