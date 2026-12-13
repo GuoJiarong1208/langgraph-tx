@@ -394,3 +394,22 @@ async def test_model_reducer_accepts_valid_complementary_allocations(tmp_path, m
     assert row["final_stock"] == {"primary": 0, "backup": 0}
     assert row["violations"] == 0
     assert row["constraint_rejections"] == 0
+
+    # Verify McNemar completion & rejection tests against validated langgraph_reducer
+    paired_rows = []
+    for day in range(8):
+        paired_rows.append({
+            "window": f"{day}/sku", "arm": "local_repair", "agents": 2,
+            "fulfilled": 2, "violations": 0, "graph_errors": 0, "constraint_rejections": 0,
+            "elapsed_ms": 100.0, "tokens": 50, "queries": 2,
+        })
+        paired_rows.append({
+            "window": f"{day}/sku", "arm": "langgraph_reducer", "agents": 2,
+            "fulfilled": 0, "violations": 0, "graph_errors": 0, "constraint_rejections": 1,
+            "elapsed_ms": 80.0, "tokens": 40, "queries": 2,
+        })
+    h = stats.build_hypothesis_tests(paired_rows, unit_key="window", group_key="agents")
+    assert h["N=2"]["H1.2_completion_vs_langgraph_reducer"]["treatment_only"] == 8
+    assert h["N=2"]["H1.2_completion_vs_langgraph_reducer"]["significant_005"]
+    assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["control_only"] == 8
+    assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["significant_005"]

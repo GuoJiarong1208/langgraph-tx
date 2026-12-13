@@ -199,7 +199,7 @@ def build_hypothesis_tests(
                 [c.get("graph_errors", 0) > 0 for _, c in pairs],
             )
 
-        # H1.2: local_repair vs langgraph_reducer (violation rate)
+        # H1.2: local_repair vs langgraph_reducer (violation rate, completion rate, and constraint rejections)
         pairs = _paired_rows(bucket, unit_key, "local_repair", "langgraph_reducer")
         valid_pairs = [(t, c) for t, c in pairs if t.get("violations") is not None and c.get("violations") is not None]
         if valid_pairs:
@@ -207,6 +207,26 @@ def build_hypothesis_tests(
                 [t["violations"] > 0 for t, _ in valid_pairs],
                 [c["violations"] > 0 for _, c in valid_pairs],
             )
+        if pairs:
+            def _unit_completed(row: dict[str, Any]) -> bool:
+                if row.get("graph_errors", 0) > 0 or (row.get("violations") or 0) > 0:
+                    return False
+                if "fulfilled" in row:
+                    offered = row.get("offered", row.get("agents", 0))
+                    return offered > 0 and row["fulfilled"] == offered
+                return row.get("status") in {"committed", "merged"} and bool(
+                    row.get("publication_matches_committed_version", True)
+                )
+
+            tests["H1.2_completion_vs_langgraph_reducer"] = mcnemar_test(
+                [_unit_completed(t) for t, _ in pairs],
+                [_unit_completed(c) for _, c in pairs],
+            )
+            if any("constraint_rejections" in t or "constraint_rejections" in c for t, c in pairs):
+                tests["H1.2_rejection_vs_langgraph_reducer"] = mcnemar_test(
+                    [t.get("constraint_rejections", 0) > 0 for t, _ in pairs],
+                    [c.get("constraint_rejections", 0) > 0 for _, c in pairs],
+                )
 
         # H2.1: local_repair vs two_pl (total_time_ms)
         pairs = _paired_rows(bucket, unit_key, "local_repair", "two_pl")
