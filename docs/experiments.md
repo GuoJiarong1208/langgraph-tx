@@ -13,13 +13,15 @@
 
 | 对照组 | 方法学身份 | 文献来源 |
 | --- | --- | --- |
-| `native` | 无并发控制的共享状态读写（基线锚点，模拟原生 LangGraph 通道语义） | LangGraph 1.2.22 官方文档 |
+| `native`（旧名） | 无并发控制的普通共享字典读写，强制旧快照覆盖；实际是 `unprotected_lww` 故障注入，不代表原生 LangGraph 通道 | 本系统的故障注入对照 |
+| `langgraph_last_value` | 未修改的 LangGraph 默认通道：同超步写同一普通字段，记录真实 `InvalidUpdateError` | 直接运行 `langgraph==1.2.22` |
+| `langgraph_reducer` | 未修改的 LangGraph Reducer：库存字段使用 `Annotated[int, operator.add]`，订单方案列表使用列表归约 | 直接运行 `langgraph==1.2.22` |
 | `two_pl` | 严格两阶段锁：读、推理、提交全程持锁 | Eswaran et al., SIGMOD 1976；Bernstein & Goodman, ACM Computing Surveys 1981 |
 | `naive_occ`（零售中称 `full_rerun`） | 朴素乐观并发控制：版本校验失败即整节点回滚重跑，推理与工具查询全部重做 | Kung & Robinson, ACM TODS 1981 |
 | `merge_only` | 消融组：仅确定性合并器（QuotaMerger），无修补通道 | 本系统消融；思想邻近 CRDT（Shapiro et al. 2011） |
 | `local_repair` | 本系统完整版：版本追踪 + 确定性合并 + 保留上下文局部修补 | 本文方法 |
 
-所有对照组是**协议的忠实模拟**（单进程 asyncio），报告措辞应为"对比 2PL / OCC 协议"，不可声称对比 PostgreSQL 等工业实现。
+`langgraph_last_value` 和 `langgraph_reducer` 直接运行真实安装包，不创建 AgentOS 的 SQLiteStore、协调器或恢复器。其余对照组是**协议的忠实模拟**（单进程 asyncio），报告措辞应为“对比 2PL / OCC 协议”，不可声称对比 PostgreSQL 等工业实现；旧名 `native` 的结果不能表述为原生 LangGraph 结果。
 
 ## 3. 场景与负载
 
@@ -48,7 +50,8 @@
 | 指标 | 定义 |
 | --- | --- |
 | 履约率 / 成功率 | 提交被接受且业务目标达成的任务数 / 总任务数 |
-| 违例率 | 共享状态违反业务约束（如库存为负、总量不守恒）的试验数 |
+| 违例率 | 共享状态违反业务约束（如库存为负、总量不守恒）的试验数；仅统计有最终状态的试验，另列 `violation_checks` |
+| 图执行错误 | 原生图以异常结束的试验数 `graph_errors`；没有最终状态时原始 `violations=null`，不与状态违例混算 |
 | Makespan P50/P95 | 一次试验从启动到全部分支结束的总耗时中位数 / 95 分位 |
 | 吞吐 | 履约任务数 / 总耗时（agents/s 或 orders/s） |
 | 冲突 / 合并 / 重试 | 版本或约束冲突次数；零 Token 自动合并次数；naive_occ 整轮重跑次数 |
@@ -88,7 +91,23 @@
 - 分配决策负载证明修补通道的价值：merge_only 按旧快照拆分硬套新库存 → ~62% 履约；local_repair 重算拆分 → ~100%
 - 零售模型对照（`--model`，20 窗口 N=2）：local_repair 查询 40 vs full_rerun 70，Token 11,518 vs 13,384（rule_first 见 C 模块说明）
 
-### 5.3 场景③：代码冲突配对对照（104 对案例，真实模型）
+### 5.3 场景②补充：真实 LangGraph 原生通道对照
+
+新增两组直接运行 `langgraph==1.2.22` 的实验，结果位于 `data/retail-langgraph-native-results.json`。报告记录真实包版本、`langgraph.graph` 模块路径、数据 SHA-256、每窗口初始/最终库存和原始异常；共 20 窗口 × 4 并发规模 × 2 方案 = 160 次图执行，未调用模型。
+
+| 并发规模 | 默认通道：`InvalidUpdateError` | 默认通道履约 | Reducer：负库存窗口 | Reducer 履约 |
+| --- | --- | --- | --- | --- |
+| N=2 | 20/20 | 0/40 | 20/20 | 40/40 |
+| N=4 | 20/20 | 0/80 | 20/20 | 80/80 |
+| N=8 | 20/20 | 0/160 | 20/20 | 160/160 |
+| N=16 | 20/20 | 0/320 | 20/20 | 320/320 |
+
+- **默认通道**：两个库存字段不加 Reducer，节点返回按读取快照计算的完整新库存。同超步多写由真实 LangGraph 抛出 `InvalidUpdateError`，图执行失败。`violations=null`、`violation_checks=0` 表示没有成功最终状态可判，不能把 80 次异常写成“零违例”；应看 `graph_errors=80`。
+- **Reducer**：`primary`、`backup` 使用 `Annotated[int, operator.add]`，节点返回旧快照分仓方案对应的扣减增量，订单方案列表也由原生列表 Reducer 收集。80/80 图执行完成且订单方案数量正确，但 80/80 最终主仓为负。独立复核的 80/80 库存守恒等式成立，因此这里的违例原因是负库存，不是丢失更新。
+- 这个 Reducer 结果由当前“主仓库存=最大单笔订单、所有节点按旧快照主仓优先分配”的负载决定，不表示 `operator.add` 对所有数值任务都会出错。固定单账户扣减且总额不超库存时，增量 Reducer 可以正确完成。
+- 默认通道快速报错与完整系统成功履约的耗时不属于同一种结果，不能只凭 Makespan 宣称性能优劣；必须同时列执行失败、履约和违例口径。
+
+### 5.4 场景③：代码冲突配对对照（104 对案例，真实模型）
 
 | 指标 | local_repair | whole_file | 倍数 |
 | --- | --- | --- | --- |
@@ -118,6 +137,7 @@
 .\.venv\Scripts\python.exe -m benchmarks.contention --delay 0.5 --output data/contention-delay05.json
 .\.venv\Scripts\python.exe -m benchmarks.contention --split --delay 0.5 --output data/contention-split-delay05.json
 .\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --output data/retail-results.json
+.\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --native-baseline --output data/retail-langgraph-native-results.json
 .\.venv\Scripts\python.exe -m benchmarks.python_replay data/git_good_bench.csv --cache data/replay-cache --limit 150 --output data/python-deterministic-150.json
 # 模型对照需配置 DEEPSEEK_API_KEY（或 AGENTOS_MODEL_BASE_URL/AGENTOS_MODEL_ID 兼容端点）
 .\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --output data/retail-model-results.json --model
@@ -127,7 +147,7 @@
 ## 8. 已知局限（报告须如实声明）
 
 - 场景①为合成负载，用于控制变量测定机制开销，不代表真实工作负载分布
-- 场景②竞争窗口由真实订单构造（同日同 SKU 订单模拟并发），非真实并发日志
+- 场景②竞争窗口由真实订单构造（同日同 SKU 订单模拟并发），非真实并发日志；原生 Reducer 的 80/80 负库存只适用于当前主仓优先负载，不能外推到所有 Reducer 应用
 - 场景③模型调用经第三方中继站，偶发返回 null 或挂起；`retryable` 止损与重试机制已缓解，残余失败以 `failure` 字段如实记录
 - two_pl 在毫秒级推理延迟下与 local_repair 相当甚至更优——本系统面向的是秒级推理的 LLM 场景
 - 纯数值扣减负载下修补通道收益趋近于零且引入少量额外竞争（分配负载与零售场景下收益显著）

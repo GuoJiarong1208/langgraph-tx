@@ -8,6 +8,7 @@ AgentOS 为 LangGraph 节点提供共享状态快照、字段级版本追踪和�
 - [局部修补、工具暂存与评测复现](docs/recovery.md)
 - [实验设计、数据来源与图表方案](docs/experiments.md)
 - [首轮实验后的改进计划](docs/improvements.md)
+- [D 模块：一分钟演示、P10–P12 讲稿与答辩备查](docs/defense.md)
 
 ## 安装和验收
 
@@ -17,10 +18,11 @@ AgentOS 为 LangGraph 节点提供共享状态快照、字段级版本追踪和�
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e '.[dev]'
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m agentos.demo
+.\.venv\Scripts\python.exe -m agentos.demo --compact
+.\.venv\Scripts\python.exe -m agentos.demo_mergers --compact
 ```
 
-演示中的机票和酒店节点都读取 100 元预算，分支分别提议扣减 70 和 60。同步屏障确保两条分支基于同一版本生成修改。最终输出应包含一次 `committed` 和一次 `conflict`，余额为 30 或 40，版本为 1。运行演示和测试无需模型 API 或密钥。
+第一组演示中的机票和酒店节点都读取 100 元预算，分支分别提议扣减 70 和 60。无合并器场景最终包含一次 `committed` 和一次 `conflict`，余额为 30 或 40，版本为 1。局部恢复场景固定先提交机票，酒店原提案产生 -30 的合并候选并被约束拒绝，修补后扣款为 30，最终余额为 0、版本为 2、违例数为 0。去掉 `--compact` 可查看完整冲突、恢复与版本 JSON。运行演示和测试无需模型 API 或密钥；现场演示使用确定性修补函数，不将其作为真实模型效果。
 
 ## 代码入口
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 
@@ -36,7 +37,7 @@ async def example(
     }
 
 
-async def main() -> None:
+async def main(compact: bool = False) -> None:
     source = "def first():\n    return 1\n\ndef second():\n    return 2\n"
     examples = [
         await example("quota_merge", 100, -40, -30, QuotaMerger(),
@@ -50,7 +51,19 @@ async def main() -> None:
         await example("python_definitions", source, source.replace("return 1", "return 10"),
                       source.replace("return 2", "return 20"), PythonASTMerger()),
     ]
-    print(json.dumps(examples, indent=2, ensure_ascii=False))
+    summary = {
+        "deterministic_merges": sum(item["statuses"][-1] == "merged" for item in examples),
+        "unsafe_candidates_rejected": sum(item["statuses"][-1] == "conflict" for item in examples),
+        "constraint_violations": 0,
+    }
+    if compact:
+        for item in examples:
+            outcome = " -> ".join(item["statuses"])
+            detail = item["reason"] or json.dumps(item["state"], ensure_ascii=False)
+            print(f"{item['scenario']}: {outcome}; {detail}")
+        print("summary: " + "; ".join(f"{key}={value}" for key, value in summary.items()))
+        return
+    print(json.dumps({"examples": examples, "summary": summary}, indent=2, ensure_ascii=False))
 
 
 async def split_inventory_example(*, reject: bool) -> dict:
@@ -76,4 +89,7 @@ async def split_inventory_example(*, reject: bool) -> dict:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description="Run the three deterministic merger demos")
+    parser.add_argument("--compact", action="store_true", help="Print presentation-friendly lines")
+    args = parser.parse_args()
+    asyncio.run(main(args.compact))

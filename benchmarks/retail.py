@@ -11,13 +11,17 @@ import tempfile
 import time
 from collections import defaultdict
 from dataclasses import dataclass
+from importlib.metadata import version
+from operator import add
 from pathlib import Path
 from typing import Annotated, TypedDict
 from xml.etree.ElementTree import iterparse
 from zipfile import ZipFile
 
+import langgraph.graph as graph_module
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
+from langgraph.errors import InvalidUpdateError
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
@@ -32,7 +36,8 @@ _XML = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _SOURCE = "https://archive.ics.uci.edu/dataset/502/online+retail+ii"
 _MODEL_ARMS = ("local_repair", "full_rerun", "rule_first")
 _MODEL_SECONDS = 30
-_BASELINE_ARMS = ("native", "two_pl", "full_rerun", "merge_only", "local_repair")
+_NATIVE_ARMS = ("langgraph_last_value", "langgraph_reducer")
+_BASELINE_ARMS = ("native", *_NATIVE_ARMS, "two_pl", "full_rerun", "merge_only", "local_repair")
 
 
 @dataclass
@@ -44,6 +49,18 @@ class Window:
 
 class GraphState(TypedDict):
     commits: Annotated[list[dict], merge_commit_records]
+
+
+class LastValueInventoryState(TypedDict):
+    primary: int
+    backup: int
+    plans: Annotated[list[dict], add]
+
+
+class ReducerInventoryState(TypedDict):
+    primary: Annotated[int, add]
+    backup: Annotated[int, add]
+    plans: Annotated[list[dict], add]
 
 
 def windows(path: Path, rows: int) -> list[Window]:
@@ -145,9 +162,90 @@ async def run_native_window(window, size, delay):
     }
 
 
+async def run_langgraph_window(window, size, arm, delay):
+    """Run one workload with unmodified LangGraph channels and no AgentOS state runtime."""
+    orders = list(window.orders.items())[:size]
+    total = sum(qty for _, qty in orders)
+    primary = max(qty for _, qty in orders)
+    initial = {"primary": primary, "backup": total - primary}
+    simultaneous = asyncio.Barrier(size)
+    queries = 0
+    schema = LastValueInventoryState if arm == "langgraph_last_value" else ReducerInventoryState
+    graph = StateGraph(schema)
+
+    def branch(order, quantity):
+        async def body(state):
+            nonlocal queries
+            queries += 1
+            snapshot = {"primary": state["primary"], "backup": state["backup"]}
+            await asyncio.sleep(delay)
+            plan = allocate(quantity, snapshot["primary"], snapshot["backup"])
+            if plan is None:
+                raise ValueError("Replay workload must have enough inventory for every invoice")
+            await simultaneous.wait()
+            record = {"order": order, **plan}
+            if arm == "langgraph_reducer":
+                return {
+                    "primary": -plan["primary"], "backup": -plan["backup"], "plans": [record],
+                }
+            return {
+                "primary": snapshot["primary"] - plan["primary"],
+                "backup": snapshot["backup"] - plan["backup"],
+                "plans": [record],
+            }
+
+        name = f"order_{order}"
+        body.__name__ = name
+        graph.add_node(name, body)
+        graph.add_edge(START, name)
+        graph.add_edge(name, END)
+
+    for order, quantity in orders:
+        branch(order, quantity)
+    compiled = graph.compile()
+    start = time.perf_counter()
+    try:
+        result = await asyncio.wait_for(
+            compiled.ainvoke({**initial, "plans": []}), timeout=90,
+        )
+    except InvalidUpdateError as exc:
+        elapsed = (time.perf_counter() - start) * 1000
+        stock = None
+        fulfilled_orders = []
+        error_type = type(exc).__name__
+        error = str(exc)
+        status = "error"
+        graph_errors = 1
+    else:
+        elapsed = (time.perf_counter() - start) * 1000
+        stock = {"primary": result["primary"], "backup": result["backup"]}
+        fulfilled_orders = [
+            plan["order"] for plan in result["plans"]
+            if plan["primary"] + plan["backup"] == window.orders[plan["order"]]
+        ]
+        error_type = error = None
+        status = "completed"
+        graph_errors = 0
+    return {
+        "window": f"{window.day}/{window.sku}", "arm": arm, "agents": size,
+        "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
+        "fulfilled_orders": fulfilled_orders,
+        "violations": None if stock is None else check_inventory(stock, orders, fulfilled_orders),
+        "initial_stock": initial, "final_stock": stock,
+        "status": status, "graph_errors": graph_errors,
+        "error_type": error_type, "error": error,
+        "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": 0, "merged": 0,
+        "recovery_ms": [], "tokens": 0, "cached_tokens": 0,
+        "model_calls": 0, "model_usage_unknown": 0, "truncations": 0,
+        "recovery_failures": {},
+    }
+
+
 async def run_window(path, window, size, arm, delay, use_model):
     if arm == "native":
         return await run_native_window(window, size, delay)
+    if arm in _NATIVE_ARMS:
+        return await run_langgraph_window(window, size, arm, delay)
     orders = list(window.orders.items())[:size]
     total = sum(qty for _, qty in orders)
     primary = max(qty for _, qty in orders)
@@ -355,7 +453,9 @@ def summary(results):
         completed = sum(row["fulfilled"] for row in rows)
         report[f"{arm}/{size}"] = {
             "windows": len(rows), "orders": completed, "offered": len(rows) * size,
-            "violations": sum(row["violations"] for row in rows),
+            "violations": sum(row["violations"] or 0 for row in rows),
+            "violation_checks": sum(row["violations"] is not None for row in rows),
+            "graph_errors": sum(row.get("graph_errors", 0) for row in rows),
             "hard_conflicts": sum(row["hard_conflicts"] for row in rows),
             "merged": sum(row["merged"] for row in rows),
             "orders_per_second": completed * 1000 / sum(times),
@@ -379,7 +479,10 @@ async def main(args):
             candidates = [window for window in workload if len(window.orders) >= size][:args.windows]
             if len(candidates) < args.windows:
                 raise ValueError(f"Found only {len(candidates)} windows with {size} orders")
-            arms = _MODEL_ARMS if args.model else _BASELINE_ARMS
+            if args.native_baseline:
+                arms = _NATIVE_ARMS
+            else:
+                arms = _MODEL_ARMS if args.model else _BASELINE_ARMS
             for index, window in enumerate(candidates):
                 ordered = arms[index % len(arms):] + arms[:index % len(arms)]
                 for arm in ordered:
@@ -389,6 +492,9 @@ async def main(args):
     report = {
         "source": _SOURCE, "sha256": digest,
         "rows_requested": args.rows,
+        "langgraph_version": version("langgraph"),
+        "langgraph_graph_module": graph_module.__file__,
+        "native_only": args.native_baseline,
         "model": os.environ.get("AGENTOS_MODEL_ID", "deepseek-flash") if args.model else "deterministic",
         "synthetic_tool_delay_seconds": args.tool_delay, "results": results, "summary": summary(results),
     }
@@ -403,10 +509,16 @@ if __name__ == "__main__":
     parser.add_argument("--windows", type=int, default=20)
     parser.add_argument("--tool-delay", type=float, default=0.005)
     parser.add_argument("--model", action="store_true", help="Use DEEPSEEK_API_KEY for the paired two-agent pilot")
+    parser.add_argument(
+        "--native-baseline", action="store_true",
+        help="Run only unmodified LangGraph LastValue and Reducer channels",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.model and not os.environ.get("DEEPSEEK_API_KEY"):
         parser.error("--model requires DEEPSEEK_API_KEY")
+    if args.model and args.native_baseline:
+        parser.error("--model and --native-baseline are mutually exclusive")
     if args.rows < 1 or args.windows < 1 or args.tool_delay < 0:
         parser.error("rows and windows must be positive and tool delay must be nonnegative")
     asyncio.run(main(args))

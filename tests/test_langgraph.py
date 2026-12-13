@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from agentos import CommitCoordinator, MemoryStore, concurrent_node, current_tracker
-from agentos.demo import run_budget_demo
+from agentos.demo import run_budget_demo, run_incremental_demo
 
 
 @pytest.mark.asyncio
@@ -67,3 +67,21 @@ async def test_node_exception_abandons_writes_and_clears_context():
     with pytest.raises(RuntimeError, match="No tracker is active"):
         current_tracker()
     assert (await coordinator.snapshot()).state == {"budget": 100}
+
+
+@pytest.mark.asyncio
+async def test_incremental_demo_repairs_hotel_without_replaying_quote():
+    output = await asyncio.wait_for(run_incremental_demo(), timeout=5)
+
+    assert output["balance"] == 0
+    assert output["version"] == 2
+    assert output["repair_calls"] == 1
+    assert output["context_reused"] is True
+    assert output["violations"] == 0
+    assert output["reservations"] == [70, 30]
+    hotel = next(item for item in output["commits"] if item["node"] == "hotel")
+    assert hotel["status"] == "committed"
+    assert hotel["initial_attempt"]["conflict"]["kind"] == "constraint"
+    assert hotel["initial_attempt"]["conflict"]["proposed"] == {"budget": -30}
+    assert hotel["recovery"]["attempts"] == 1
+    assert hotel["recovery"]["fallback"] is False

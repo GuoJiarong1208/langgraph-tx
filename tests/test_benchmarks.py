@@ -211,3 +211,39 @@ def test_model_classifies_length_before_parsing(monkeypatch):
     assert known
     assert answer.failure == "model_output_truncated"
     assert answer.output_tokens == 8192
+
+
+@pytest.mark.asyncio
+async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_path, monkeypatch):
+    async def no_agentos_store(*args, **kwargs):
+        pytest.fail("Native LangGraph arms must not open the AgentOS SQLiteStore")
+
+    monkeypatch.setattr(retail.SQLiteStore, "open", no_agentos_store)
+    window = retail.Window(1, "sku", {"first": 1, "second": 4})
+    rows = {
+        arm: await retail.run_window(tmp_path / "unused.db", window, 2, arm, 0, False)
+        for arm in retail._NATIVE_ARMS
+    }
+
+    last_value = rows["langgraph_last_value"]
+    assert last_value["status"] == "error"
+    assert last_value["error_type"] == "InvalidUpdateError"
+    assert last_value["graph_errors"] == 1
+    assert last_value["fulfilled"] == 0
+    assert last_value["violations"] is None
+    assert last_value["final_stock"] is None
+
+    reducer = rows["langgraph_reducer"]
+    assert reducer["status"] == "completed"
+    assert reducer["graph_errors"] == 0
+    assert reducer["fulfilled_orders"] == ["first", "second"]
+    assert reducer["initial_stock"] == {"primary": 4, "backup": 1}
+    assert reducer["final_stock"] == {"primary": -1, "backup": 1}
+    assert reducer["violations"] == 1
+    assert reducer["hard_conflicts"] == 0
+
+    report = retail.summary(list(rows.values()))
+    assert report["langgraph_last_value/2"]["violation_checks"] == 0
+    assert report["langgraph_last_value/2"]["graph_errors"] == 1
+    assert report["langgraph_reducer/2"]["violation_checks"] == 1
+    assert report["langgraph_reducer/2"]["violations"] == 1
