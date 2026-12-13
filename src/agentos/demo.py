@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from operator import add
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -159,27 +160,75 @@ async def run_incremental_demo() -> RecoveryDemoState:
         return await builder.compile().ainvoke({"commits": []})
 
 
+async def run_retail_demo() -> dict:
+    from benchmarks.retail import Window, run_window
+
+    window = Window(40148, "10125", {"489597": 1, "489654": 4})
+    methods = (
+        ("langgraph_last_value", "原生默认通道", "模型生成两份分配后，同超步写 primary，LangGraph 抛出 InvalidUpdateError。"),
+        ("langgraph_reducer", "原生 Reducer + 约束", "模型获得相同业务约束；归约候选主仓为 -1，整窗拒绝并恢复 4/1，不修补。"),
+        ("two_pl", "全程锁串行", "结果正确，但读取、模型决策和提交全程串行，第二个任务需要等待。"),
+        ("merge_only", "仅确定性合并", "第二笔旧方案使主仓变成 -1，约束拒绝；没有修补，因此只完成第一单。"),
+        ("full_rerun", "整节点重跑", "重新查询目录并由模型重算为 3 + 1，结果正确，但目录查询从 2 次增至 3 次。"),
+        ("local_repair", "AgentOS 局部修补", "保留目录结果，只按最新库存把第二单修成 3 + 1，两单完成且库存为 0/0。"),
+    )
+    with TemporaryDirectory(prefix="agentos-retail-demo-") as directory:
+        rows = []
+        for arm, name, explanation in methods:
+            row = await run_window(Path(directory) / "demo.db", window, 2, arm)
+            if row["graph_errors"]:
+                outcome = "执行失败"
+            elif row["violations"]:
+                outcome = "状态违例"
+            elif row["fulfilled"] < 2:
+                outcome = "安全但未全部履约"
+            else:
+                outcome = "正确"
+            rows.append({
+                "method": arm,
+                "name": name,
+                "outcome": outcome,
+                "explanation": explanation,
+                **row,
+            })
+    return {
+        "sample": {
+            "source": "UCI Online Retail II",
+            "date_serial": 40148,
+            "sku": "10125",
+            "orders": [{"invoice": "489597", "quantity": 1}, {"invoice": "489654", "quantity": 4}],
+            "initial_stock": {"primary": 4, "backup": 1},
+        },
+        "methods": rows,
+        "conclusion": "局部修补复用 2 次初始目录查询，不重跑整个节点；最终履约 2/2、库存 0/0、违例 0。",
+    }
+
+
 async def main(compact: bool = False) -> None:
-    basic = await run_budget_demo()
-    recovered = await run_incremental_demo()
+    demo = await run_retail_demo()
     if compact:
-        print(f"[1/2] no merger: committed + conflict; balance={basic['balance']}; violations=0")
-        hotel = next(item for item in recovered["commits"] if item["node"] == "hotel")
+        sample = demo["sample"]
         print(
-            "[2/2] merger + local repair: "
-            f"{hotel['initial_attempt']['conflict']['kind']} conflict -> {hotel['status']}; "
-            f"repairs={recovered['repair_calls']}; balance={recovered['balance']}; "
-            f"violations={recovered['violations']}"
+            f"Retail SKU {sample['sku']}: orders=1+4, "
+            f"initial stock=(primary 4, backup 1)"
         )
+        for row in demo["methods"]:
+            stock = json.dumps(row["final_stock"], separators=(",", ":"))
+            violations = "N/A" if row["violations"] is None else row["violations"]
+            print(
+                f"{row['name']}: {row['outcome']} | 履约 {row['fulfilled']}/2 | "
+                f"库存 {stock} | 违例 {violations} | 查询 {row['queries']}"
+            )
+            print(f"  {row['explanation']}")
+        print(demo["conclusion"])
         return
-    print(json.dumps({
-        "without_merger": basic,
-        "with_local_repair": recovered,
-    }, indent=2, ensure_ascii=False))
+    print(json.dumps(demo, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run conflict and local-recovery demos")
-    parser.add_argument("--compact", action="store_true", help="Print two presentation-friendly lines")
+    parser = argparse.ArgumentParser(description="Compare conflict handling on one UCI Retail window")
+    parser.add_argument("--compact", action="store_true", help="Print one presentation-friendly example")
     args = parser.parse_args()
+    if not os.environ.get("DEEPSEEK_API_KEY"):
+        parser.error("DEEPSEEK_API_KEY is required for the Retail LLM demo")
     asyncio.run(main(args.compact))

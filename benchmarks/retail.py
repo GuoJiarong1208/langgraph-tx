@@ -98,6 +98,7 @@ class ReducerInventoryState(TypedDict):
     primary: Annotated[int, add]
     backup: Annotated[int, add]
     plans: Annotated[list[dict], add]
+    accepted: bool
 
 
 def windows(path: Path, rows: int) -> list[Window]:
@@ -209,7 +210,8 @@ def build_prompt(
     prompt = (
         f"{reference} Fulfill order quantity {quantity}. "
         f"Current inventory is {json.dumps(current)}. "
-        'Return one JSON object with nonnegative integer keys "primary" and "backup" summing to the order quantity.'
+        'Return one JSON object with nonnegative integer keys "primary" and "backup" summing to the order quantity. '
+        "Business constraint: every warehouse must remain nonnegative after all concurrent deductions are applied."
     )
     if original_proposal is not None and conflict_reason is not None:
         prompt += (
@@ -283,10 +285,22 @@ async def run_langgraph_window(window: Window, size: int, arm: str) -> dict:
         body.__name__ = name
         graph.add_node(name, body)
         graph.add_edge(START, name)
-        graph.add_edge(name, END)
+        graph.add_edge(name, "validate" if arm == "langgraph_reducer" else END)
 
     for order, quantity in orders:
         branch(order, quantity)
+    if arm == "langgraph_reducer":
+        def validate(state):
+            if state["primary"] >= 0 and state["backup"] >= 0:
+                return {"accepted": True}
+            return {
+                "primary": initial["primary"] - state["primary"],
+                "backup": initial["backup"] - state["backup"],
+                "accepted": False,
+            }
+
+        graph.add_node("validate", validate)
+        graph.add_edge("validate", END)
     compiled = graph.compile()
     start = time.perf_counter()
     try:
@@ -294,25 +308,31 @@ async def run_langgraph_window(window: Window, size: int, arm: str) -> dict:
     except InvalidUpdateError as exc:
         elapsed = (time.perf_counter() - start) * 1000
         stock = None
+        accepted = False
         fulfilled_orders: list[str] = []
         error_type, error = type(exc).__name__, str(exc)
         status, graph_errors = "error", 1
+        constraint_rejections = 0
     else:
         elapsed = (time.perf_counter() - start) * 1000
         stock = {"primary": result["primary"], "backup": result["backup"]}
+        accepted = result.get("accepted", True)
         fulfilled_orders = [
             plan["order"] for plan in result["plans"]
-            if plan["primary"] + plan["backup"] == window.orders[plan["order"]]
+            if accepted and plan["primary"] + plan["backup"] == window.orders[plan["order"]]
         ]
         error_type = error = None
-        status, graph_errors = "completed", 0
+        status = "completed" if accepted else "rejected"
+        graph_errors = 0
+        constraint_rejections = int(not accepted)
     return {
         "window": f"{window.day}/{window.sku}", "arm": arm, "agents": size,
         "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
         "fulfilled_orders": fulfilled_orders,
         "violations": None if stock is None else check_inventory(stock, orders, fulfilled_orders),
         "initial_stock": initial, "final_stock": stock,
-        "status": status, "graph_errors": graph_errors,
+        "status": status, "accepted": accepted, "graph_errors": graph_errors,
+        "constraint_rejections": constraint_rejections,
         "error_type": error_type, "error": error,
         "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": 0, "merged": 0,
         "recovery_ms": [],
@@ -497,6 +517,7 @@ async def run_window(path: Path, window: Window, size: int, arm: str) -> dict:
         "violations": check_inventory(stock, orders, fulfilled_orders),
         "initial_stock": initial, "final_stock": stock,
         "status": "completed", "graph_errors": 0, "error_type": None, "error": None,
+        "constraint_rejections": 0,
         "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": conflicts, "merged": merged,
         "recovery_ms": [run["duration_ms"] for run in recoveries],
         **aggregate_model_reports(budgets),
@@ -528,6 +549,7 @@ def summary(results: list[dict]) -> dict:
             "completion_rate": completed / offered if offered else 0.0,
             "graph_errors": graph_errors,
             "crash_rate": graph_errors / n_windows if n_windows else 0.0,
+            "constraint_rejections": sum(row.get("constraint_rejections", 0) for row in rows),
             "violations": violations,
             "violation_checks": violation_checks,
             "violation_rate": violations / violation_checks if violation_checks else None,

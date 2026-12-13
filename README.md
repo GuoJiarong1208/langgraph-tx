@@ -22,7 +22,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m agentos.demo_mergers --compact
 ```
 
-第一组演示中的机票和酒店节点都读取 100 元预算，分支分别提议扣减 70 和 60。无合并器场景最终包含一次 `committed` 和一次 `conflict`，余额为 30 或 40，版本为 1。局部恢复场景固定先提交机票，酒店原提案产生 -30 的合并候选并被约束拒绝，修补后扣款为 30，最终余额为 0、版本为 2、违例数为 0。去掉 `--compact` 可查看完整冲突、恢复与版本 JSON。运行演示和测试无需模型 API 或密钥；现场演示使用确定性修补函数，不将其作为真实模型效果。
+主演示选取 UCI Online Retail II 中日期序号 40148、SKU 10125 的真实订单窗口：订单 489597 需求 1，订单 489654 需求 4，构造初始主仓 4、备仓 1。六种方法都由模型生成初始分配，并获得相同业务约束：原生默认通道报错；Reducer 对非法归约结果整窗拒绝且不修补；全程锁、仅合并、整轮重跑和局部修补分别展示串行、部分履约、重复查询与上下文复用。局部修补以 2 次目录查询完成两单并留下库存 0/0，整轮重跑为 3 次。去掉 `--compact` 可查看完整方法与状态 JSON。Retail 演示需要配置 `DEEPSEEK_API_KEY`；`agentos.demo_mergers` 和自动化测试无需真实模型密钥。
 
 ## 代码入口
 
@@ -34,7 +34,7 @@ py -3 -m venv .venv
 | `src/agentos/demo_mergers.py` | 三类合并和约束拒绝的可复现演示 |
 | `src/agentos/store.py` | 内存锁与 SQLite 事务 |
 | `src/agentos/langgraph.py` | `StateGraph` 节点装饰器和修补回调 |
-| `src/agentos/demo.py` | 可独立运行的双分支预算演示 |
+| `src/agentos/demo.py` | 单个 UCI Retail 并发窗口的六种模型驱动处理方式对比演示 |
 
 ## 推送到 GitHub
 

@@ -34,9 +34,9 @@
 ### 场景②：多角色库存规划（UCI Online Retail II 公开数据集）
 
 - 数据源：https://archive.ics.uci.edu/dataset/502/online+retail+ii （结果 JSON 内记录 SHA-256 校验和）
-- 从真实订单构造竞争窗口：同一天、同一 SKU 的多笔真实订单作为并发任务，库存容量 = 窗口内订单总需求（恰好在耗尽边缘）。每个窗口的五方案执行顺序逐窗口轮换，消除顺序偏差。
-- 规模：20 窗口 × 4 并发度 × 5 方案 = 400 次图执行，每方案 600 个真实订单决策。
-- 模型模式（`--model`）追加 `rule_first` arm：确定性规则优先、模型兜底。
+- 从真实订单构造竞争窗口：同一天、同一 SKU 的多笔真实订单作为并发任务，库存容量 = 窗口内订单总需求。`main` 比较默认通道、Reducer、2PL、整轮重跑和局部修补五组；`ablation` 额外提供 `repair_only`、`merge_plus_rerun` 和 `merge_only`，形成合并器 × 恢复策略的正交消融。
+- 默认规模为 20 窗口 × N∈{2,4,8} × 5 方案 = 300 次图执行。所有组的初始分配均由模型生成，提示包含相同目录、订单、当前库存和业务约束；不得用本地规则替代初始模型决策。原生 Reducer 只做归约和约束校验，候选非法时整窗拒绝并恢复初始库存，不做局部修补。
+- 随机化使用固定种子：先按最大 N 筛选合格总体，再以 `seed=42` 无放回随机抽取同一组窗口供所有规模和方案使用；每个窗口内用 `seed+1` 的独立随机序列打乱方案执行顺序。结果记录 `seed`、`sampled_windows`、方案列表和逐条原始结果，保证可复现并降低固定前 20 窗口及固定执行顺序的选择偏差。
 
 ### 场景③：协同代码冲突修复（GitGoodBench Lite 公开数据集）
 
@@ -89,11 +89,11 @@
 | local_repair | **79/80** | **80/80（1.2s）** | **313/320** | **320** |
 
 - 分配决策负载证明修补通道的价值：merge_only 按旧快照拆分硬套新库存 → ~62% 履约；local_repair 重算拆分 → ~100%
-- 零售模型对照（`--model`，20 窗口 N=2）：local_repair 查询 40 vs full_rerun 70，Token 11,518 vs 13,384（rule_first 见 C 模块说明）
+- 历史零售模型对照（20 窗口 N=2）：local_repair 查询 40 vs full_rerun 70，Token 11,518 vs 13,384。该文件使用旧的“本地规则初始分配 + 三组模型臂”协议，不与新版全模型、随机抽样结果混算；应按新版命令重新生成后再用于答辩。
 
-### 5.3 场景②补充：真实 LangGraph 原生通道对照
+### 5.3 场景②历史机制探针：固定窗口原生通道
 
-新增两组直接运行 `langgraph==1.2.22` 的实验，结果位于 `data/retail-langgraph-native-results.json`。报告记录真实包版本、`langgraph.graph` 模块路径、数据 SHA-256、每窗口初始/最终库存和原始异常；共 20 窗口 × 4 并发规模 × 2 方案 = 160 次图执行，未调用模型。
+旧结果位于 `data/retail-langgraph-native-results.json`，记录真实包版本、`langgraph.graph` 模块路径、数据 SHA-256、每窗口初始/最终库存和原始异常；共 20 固定窗口 × 4 并发规模 × 2 方案 = 160 次图执行，未调用模型。该探针中的 Reducer 尚未加入业务约束校验，因此只用于解释机制，不作为当前公平模型对照的结果。
 
 | 并发规模 | 默认通道：`InvalidUpdateError` | 默认通道履约 | Reducer：负库存窗口 | Reducer 履约 |
 | --- | --- | --- | --- | --- |
@@ -134,15 +134,15 @@
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m benchmarks.contention --delay 0.5 --output data/contention-delay05.json
-.\.venv\Scripts\python.exe -m benchmarks.contention --split --delay 0.5 --output data/contention-split-delay05.json
-.\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --output data/retail-results.json
-.\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --native-baseline --output data/retail-langgraph-native-results.json
-.\.venv\Scripts\python.exe -m benchmarks.python_replay data/git_good_bench.csv --cache data/replay-cache --limit 150 --output data/python-deterministic-150.json
-# 模型对照需配置 DEEPSEEK_API_KEY（或 AGENTOS_MODEL_BASE_URL/AGENTOS_MODEL_ID 兼容端点）
-.\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --output data/retail-model-results.json --model
-.\.venv\Scripts\python.exe -m benchmarks.python_replay data/git_good_bench.csv --cache data/replay-cache --output data/python-results-batch1.json --model --limit 50
+.\.venv\Scripts\python.exe -m benchmarks.contention --delay 0.5 --seed 42 --output data/contention-delay05.json
+.\.venv\Scripts\python.exe -m benchmarks.contention --split --delay 0.5 --seed 42 --output data/contention-split-delay05.json
+# 零售与代码实验必须配置 DEEPSEEK_API_KEY（或 AGENTOS_MODEL_BASE_URL/AGENTOS_MODEL_ID 兼容端点）
+.\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --suite main --seed 42 --agents 2 4 8 --output data/retail-model-fair-results.json
+.\.venv\Scripts\python.exe -m benchmarks.retail data/online-retail-ii.zip --suite ablation --seed 42 --agents 2 4 8 --output data/retail-model-ablation-results.json
+.\.venv\Scripts\python.exe -m benchmarks.python_replay data/git_good_bench.csv --cache data/replay-cache --suite main --seed 42 --output data/python-native-results.json
 ```
+
+旧 JSON 使用各自的 historical 参数和固定前若干窗口，不能与上述全模型、随机抽样协议混算。
 
 ## 8. 已知局限（报告须如实声明）
 

@@ -245,7 +245,7 @@ def test_model_classifies_length_before_parsing(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_path, monkeypatch):
+async def test_native_langgraph_channels_fail_or_reject_without_agentos(tmp_path, monkeypatch):
     async def no_agentos_store(*args, **kwargs):
         pytest.fail("Native LangGraph arms must not open the AgentOS SQLiteStore")
 
@@ -269,12 +269,14 @@ async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_pat
     assert last_value["model_calls"] == 2
 
     reducer = rows["langgraph_reducer"]
-    assert reducer["status"] == "completed"
+    assert reducer["status"] == "rejected"
+    assert reducer["accepted"] is False
     assert reducer["graph_errors"] == 0
-    assert reducer["fulfilled_orders"] == ["first", "second"]
+    assert reducer["fulfilled_orders"] == []
     assert reducer["initial_stock"] == {"primary": 4, "backup": 1}
-    assert reducer["final_stock"] == {"primary": -1, "backup": 1}
-    assert reducer["violations"] == 1
+    assert reducer["final_stock"] == {"primary": 4, "backup": 1}
+    assert reducer["violations"] == 0
+    assert reducer["constraint_rejections"] == 1
     assert reducer["hard_conflicts"] == 0
     assert reducer["queries"] == 2
     assert reducer["model_calls"] == 2
@@ -285,9 +287,10 @@ async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_pat
     assert report["langgraph_last_value/2"]["crash_rate"] == 1.0
     assert report["langgraph_last_value/2"]["completion_rate"] == 0.0
     assert report["langgraph_reducer/2"]["violation_checks"] == 1
-    assert report["langgraph_reducer/2"]["violations"] == 1
-    assert report["langgraph_reducer/2"]["violation_rate"] == 1.0
-    assert report["langgraph_reducer/2"]["completion_rate"] == 1.0
+    assert report["langgraph_reducer/2"]["violations"] == 0
+    assert report["langgraph_reducer/2"]["violation_rate"] == 0.0
+    assert report["langgraph_reducer/2"]["completion_rate"] == 0.0
+    assert report["langgraph_reducer/2"]["constraint_rejections"] == 1
 
 
 def test_paired_statistics_wilcoxon_and_mcnemar():
@@ -366,3 +369,28 @@ async def test_python_replay_native_and_two_pl_arms(tmp_path, monkeypatch):
     assert lv["status"] == "error" and lv["graph_errors"] == 1 and lv["error_type"] == "InvalidUpdateError"
     assert red["status"] == "completed" and red["violations"] == 1
     assert tpl["status"] == "committed" and tpl["violations"] == 0 and tpl["matches_historical_merge_ast"]
+
+
+@pytest.mark.asyncio
+async def test_model_reducer_accepts_valid_complementary_allocations(tmp_path, monkeypatch):
+    calls = 0
+
+    def request(messages, max_tokens, timeout):
+        nonlocal calls
+        calls += 1
+        assert "Business constraint" in messages[0]["content"]
+        plan = {"primary": 5, "backup": 0} if calls == 1 else {"primary": 0, "backup": 5}
+        return RepairAnswer(plan), True
+
+    monkeypatch.setattr(model, "live_model", request)
+    row = await retail.run_window(
+        tmp_path / "valid.db", retail.Window(1, "sku", {"first": 5, "second": 5}),
+        2, "langgraph_reducer",
+    )
+
+    assert row["status"] == "completed"
+    assert row["accepted"] is True
+    assert row["fulfilled"] == 2
+    assert row["final_stock"] == {"primary": 0, "backup": 0}
+    assert row["violations"] == 0
+    assert row["constraint_rejections"] == 0

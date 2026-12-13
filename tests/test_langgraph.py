@@ -1,9 +1,11 @@
 import asyncio
+import json
 
 import pytest
 
-from agentos import CommitCoordinator, MemoryStore, concurrent_node, current_tracker
-from agentos.demo import run_budget_demo, run_incremental_demo
+from agentos import CommitCoordinator, MemoryStore, RepairAnswer, concurrent_node, current_tracker
+from agentos.demo import run_budget_demo, run_incremental_demo, run_retail_demo
+from benchmarks import model
 
 
 @pytest.mark.asyncio
@@ -85,3 +87,42 @@ async def test_incremental_demo_repairs_hotel_without_replaying_quote():
     assert hotel["initial_attempt"]["conflict"]["proposed"] == {"budget": -30}
     assert hotel["recovery"]["attempts"] == 1
     assert hotel["recovery"]["fallback"] is False
+
+
+@pytest.mark.asyncio
+async def test_retail_demo_explains_one_real_window_across_all_methods(monkeypatch):
+    def request(messages, max_tokens, timeout):
+        prompt = messages[0]["content"]
+        quantity = int(prompt.split("Fulfill order quantity ", 1)[1].split(".", 1)[0])
+        current = json.loads(prompt.split("Current inventory is ", 1)[1].split(". Return one JSON", 1)[0])
+        primary = min(current["primary"], quantity)
+        return RepairAnswer({"primary": primary, "backup": quantity - primary}), True
+
+    monkeypatch.setattr(model, "live_model", request)
+    output = await asyncio.wait_for(run_retail_demo(), timeout=15)
+    rows = {row["method"]: row for row in output["methods"]}
+
+    assert output["sample"]["initial_stock"] == {"primary": 4, "backup": 1}
+    assert rows["langgraph_last_value"]["error_type"] == "InvalidUpdateError"
+    assert rows["langgraph_last_value"]["violations"] is None
+
+    assert rows["langgraph_reducer"]["status"] == "rejected"
+    assert rows["langgraph_reducer"]["final_stock"] == {"primary": 4, "backup": 1}
+    assert rows["langgraph_reducer"]["fulfilled"] == 0
+    assert rows["langgraph_reducer"]["violations"] == 0
+    assert rows["langgraph_reducer"]["constraint_rejections"] == 1
+
+    assert rows["merge_only"]["final_stock"] in (
+        {"primary": 3, "backup": 1}, {"primary": 0, "backup": 1},
+    )
+    assert rows["merge_only"]["fulfilled"] == 1
+    assert rows["merge_only"]["violations"] == 0
+
+    for method in ("two_pl", "full_rerun", "local_repair"):
+        assert rows[method]["final_stock"] == {"primary": 0, "backup": 0}
+        assert rows[method]["fulfilled"] == 2
+        assert rows[method]["violations"] == 0
+    assert rows["full_rerun"]["queries"] == 3
+    assert rows["local_repair"]["queries"] == 2
+    assert rows["local_repair"]["hard_conflicts"] == 1
+    assert all(row["model_calls"] >= 2 for row in rows.values())
