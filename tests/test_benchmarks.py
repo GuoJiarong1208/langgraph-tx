@@ -1,4 +1,5 @@
 import json
+import re
 from asyncio import get_running_loop
 from io import StringIO
 from types import SimpleNamespace
@@ -7,31 +8,61 @@ from urllib.error import HTTPError
 import pytest
 
 from agentos import RepairAnswer
-from benchmarks import model, python_replay, retail
+from benchmarks import contention, model, python_replay, retail, stats
+
+
+def _fake_retail_model(prompts: list[str]):
+    def request(messages, max_tokens, timeout):
+        prompt = messages[0]["content"]
+        prompts.append(prompt)
+        assert 0 < timeout <= 60
+        quantity = int(re.search(r"Fulfill order quantity (\d+)\.", prompt).group(1))
+        stock = json.loads(re.search(r"Current inventory is (\{[^}]+\})\.", prompt).group(1))
+        from_primary = min(stock["primary"], quantity)
+        return RepairAnswer({"primary": from_primary, "backup": quantity - from_primary}, 12, 5), True
+
+    return request
 
 
 @pytest.mark.asyncio
-async def test_retail_pairs_model_arms_and_keeps_rule_arm_separate(tmp_path, monkeypatch):
-    prompts = []
+async def test_retail_runs_llm_protocol_arms_and_verifies_cache_reuse(tmp_path, monkeypatch):
+    prompts: list[str] = []
+    monkeypatch.setattr(model, "live_model", _fake_retail_model(prompts))
+    window = retail.Window(1, "85123A", {"first": 5, "second": 5}, "HEART T-LIGHT HOLDER", 2.55)
+    arms = ("two_pl", "full_rerun", "merge_only", "local_repair")
+    prompts_by_arm = {}
+    rows = {}
+    for arm in arms:
+        start = len(prompts)
+        rows[arm] = await retail.run_window(tmp_path / "stock.db", window, 2, arm)
+        prompts_by_arm[arm] = prompts[start:]
 
-    def request(messages, max_tokens, timeout):
-        prompts.append(messages[0]["content"])
-        assert 0 < timeout <= 30
-        return RepairAnswer({"primary": 0, "backup": 5}, 12, 5), True
+    assert rows["two_pl"]["fulfilled"] == 2
+    assert rows["two_pl"]["hard_conflicts"] == 0
+    assert rows["two_pl"]["violations"] == 0
+    assert rows["two_pl"]["queries"] == 2
+    assert rows["two_pl"]["model_calls"] == 2
 
-    monkeypatch.setattr(model, "live_model", request)
-    window = retail.Window(1, "sku", {"first": 5, "second": 5})
-    rows = {
-        arm: await retail.run_window(tmp_path / "stock.db", window, 2, arm, 0, True)
-        for arm in retail._MODEL_ARMS
-    }
-    assert [row["fulfilled"] for row in rows.values()] == [2, 2, 2]
-    assert [row["hard_conflicts"] for row in rows.values()] == [1, 1, 1]
-    assert [row["violations"] for row in rows.values()] == [0, 0, 0]
-    assert [row["queries"] for row in rows.values()] == [2, 3, 2]
-    assert [row["model_calls"] for row in rows.values()] == [1, 1, 0]
-    assert "prior allocation" in prompts[0]
-    assert "prior allocation" not in prompts[1]
+    assert rows["merge_only"]["fulfilled"] == 1
+    assert rows["merge_only"]["hard_conflicts"] == 1
+    assert rows["merge_only"]["violations"] == 0
+    assert rows["merge_only"]["queries"] == 2
+    assert rows["merge_only"]["model_calls"] == 2
+
+    assert rows["full_rerun"]["fulfilled"] == 2
+    assert rows["full_rerun"]["hard_conflicts"] == 1
+    assert rows["full_rerun"]["violations"] == 0
+    assert rows["full_rerun"]["queries"] == 3
+    assert rows["full_rerun"]["model_calls"] == 3
+    assert all("prior allocation" not in p for p in prompts_by_arm["full_rerun"])
+
+    assert rows["local_repair"]["fulfilled"] == 2
+    assert rows["local_repair"]["hard_conflicts"] == 1
+    assert rows["local_repair"]["violations"] == 0
+    assert rows["local_repair"]["queries"] == 2
+    assert rows["local_repair"]["model_calls"] == 3
+    assert any("prior allocation" in p for p in prompts_by_arm["local_repair"])
+    assert any("HEART T-LIGHT HOLDER" in p and "£2.55" in p for p in prompts_by_arm["local_repair"])
 
 
 @pytest.mark.asyncio
@@ -218,10 +249,12 @@ async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_pat
     async def no_agentos_store(*args, **kwargs):
         pytest.fail("Native LangGraph arms must not open the AgentOS SQLiteStore")
 
+    prompts: list[str] = []
+    monkeypatch.setattr(model, "live_model", _fake_retail_model(prompts))
     monkeypatch.setattr(retail.SQLiteStore, "open", no_agentos_store)
     window = retail.Window(1, "sku", {"first": 1, "second": 4})
     rows = {
-        arm: await retail.run_window(tmp_path / "unused.db", window, 2, arm, 0, False)
+        arm: await retail.run_window(tmp_path / "unused.db", window, 2, arm)
         for arm in retail._NATIVE_ARMS
     }
 
@@ -232,6 +265,8 @@ async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_pat
     assert last_value["fulfilled"] == 0
     assert last_value["violations"] is None
     assert last_value["final_stock"] is None
+    assert last_value["queries"] == 2
+    assert last_value["model_calls"] == 2
 
     reducer = rows["langgraph_reducer"]
     assert reducer["status"] == "completed"
@@ -241,9 +276,93 @@ async def test_native_langgraph_channels_fail_or_violate_without_agentos(tmp_pat
     assert reducer["final_stock"] == {"primary": -1, "backup": 1}
     assert reducer["violations"] == 1
     assert reducer["hard_conflicts"] == 0
+    assert reducer["queries"] == 2
+    assert reducer["model_calls"] == 2
 
     report = retail.summary(list(rows.values()))
     assert report["langgraph_last_value/2"]["violation_checks"] == 0
     assert report["langgraph_last_value/2"]["graph_errors"] == 1
+    assert report["langgraph_last_value/2"]["crash_rate"] == 1.0
+    assert report["langgraph_last_value/2"]["completion_rate"] == 0.0
     assert report["langgraph_reducer/2"]["violation_checks"] == 1
     assert report["langgraph_reducer/2"]["violations"] == 1
+    assert report["langgraph_reducer/2"]["violation_rate"] == 1.0
+    assert report["langgraph_reducer/2"]["completion_rate"] == 1.0
+
+
+def test_paired_statistics_wilcoxon_and_mcnemar():
+    desc = stats.descriptive_stats([10, 20, 30, 40, 50])
+    assert desc["median"] == 30.0
+    assert desc["iqr"] == 20.0
+    # 10 paired samples where treatment is strictly smaller than control
+    w = stats.wilcoxon_signed_rank([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+    assert w["median_diff"] == -4.0
+    assert w["p_value"] < 0.01 and w["significant_005"]
+    m = stats.mcnemar_test([0] * 10, [1] * 10)
+    assert m["treatment_only"] == 0 and m["control_only"] == 10
+    assert m["p_value"] < 0.01 and m["significant_005"]
+
+
+@pytest.mark.asyncio
+async def test_retail_2x2_orthogonal_ablation_and_random_sampling(tmp_path, monkeypatch):
+    prompts: list[str] = []
+    monkeypatch.setattr(model, "live_model", _fake_retail_model(prompts))
+    pool = [retail.Window(day, f"sku{day}", {f"o{i}": 2 for i in range(4)}) for day in range(10)]
+    s1 = retail.sample_windows(pool, 4, 3, seed=42)
+    s2 = retail.sample_windows(pool, 4, 3, seed=42)
+    s3 = retail.sample_windows(pool, 4, 3, seed=99)
+    assert [w.sku for w in s1] == [w.sku for w in s2]
+    assert [w.sku for w in s1] != [w.sku for w in s3]
+
+    # N=4 window with orders [6, 2, 2, 2]: primary=6, backup=6 exercises both QuotaMerger and local repair.
+    window = retail.Window(1, "sku", {"o0": 6, "o1": 2, "o2": 2, "o3": 2})
+    rows = []
+    for arm in ("full_rerun", "repair_only", "merge_plus_rerun", "local_repair"):
+        rows.append(await retail.run_window(tmp_path / "ablation.db", window, 4, arm))
+    by_arm = {row["arm"]: row for row in rows}
+    assert all(row["violations"] == 0 and row["fulfilled"] == 4 for row in rows)
+    assert by_arm["local_repair"]["queries"] == 4
+    assert by_arm["repair_only"]["queries"] == 4
+    assert by_arm["full_rerun"]["queries"] > 4
+    tests = stats.build_hypothesis_tests(rows, unit_key="window", group_key="agents", rerun_arm="full_rerun")
+    assert "H3.2_merger_effect_with_repair" in tests["N=4"]
+    assert "H3.3_repair_effect_with_merger" in tests["N=4"]
+
+
+@pytest.mark.asyncio
+async def test_contention_unified_main_and_ablation_arms(tmp_path):
+    ops = [("slot_0", 4), ("slot_0", 3), ("slot_0", 3), ("slot_1", 2)]
+    initial = {"slot_0": 6, "slot_1": 10}
+    rows = []
+    for arm in contention.ALL_ARMS:
+        rows.append(await contention.run_trial(tmp_path / "c.db", arm, 4, 0, ops, initial, 0.0, 4, False))
+    by_arm = {row["arm"]: row for row in rows}
+    assert by_arm["langgraph_last_value"]["graph_errors"] == 1
+    assert by_arm["langgraph_reducer"]["violations"] == 1
+    for safe_arm in ("two_pl", "full_rerun", "repair_only", "merge_plus_rerun", "merge_only", "local_repair"):
+        assert by_arm[safe_arm]["violations"] == 0
+    rep = contention.summary(rows)
+    assert rep["langgraph_last_value/4"]["crash_rate"] == 1.0
+    assert rep["langgraph_reducer/4"]["violation_rate"] == 1.0
+    assert rep["local_repair/4"]["total_time_ms"]["iqr"] == 0.0
+    h = stats.build_hypothesis_tests(
+        rows, unit_key="trial", group_key="agents", rerun_arm="full_rerun", include_tokens=False, include_queries=False,
+    )
+    assert "H1.1_crash_vs_langgraph_last_value" in h["N=4"]
+    assert "H1.2_violation_vs_langgraph_reducer" in h["N=4"]
+    assert "H2.1_total_time_vs_two_pl" in h["N=4"]
+
+
+@pytest.mark.asyncio
+async def test_python_replay_native_and_two_pl_arms(tmp_path, monkeypatch):
+    def request(*args):
+        return RepairAnswer({"source": "x = 3\n"}, 10, 4), True
+
+    monkeypatch.setattr(model, "live_model", request)
+    contents = ("x = 0\n", "x = 1\n", "x = 2\n", "x = 3\n")
+    lv = await python_replay.replay(tmp_path, "c1", "code.py", contents, True, arm="langgraph_last_value")
+    red = await python_replay.replay(tmp_path, "c1", "code.py", contents, True, arm="langgraph_reducer")
+    tpl = await python_replay.replay(tmp_path, "c1", "code.py", contents, True, arm="two_pl")
+    assert lv["status"] == "error" and lv["graph_errors"] == 1 and lv["error_type"] == "InvalidUpdateError"
+    assert red["status"] == "completed" and red["violations"] == 1
+    assert tpl["status"] == "committed" and tpl["violations"] == 0 and tpl["matches_historical_merge_ast"]
