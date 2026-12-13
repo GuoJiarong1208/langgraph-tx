@@ -53,9 +53,10 @@
 
 ## 4. 自变量、处理水平与实验设计（Factorial & Paired Design）
 
-### 4.1 为什么采用“配对设计 + 真随机顺序”？
+### 4.1 为什么采用“配对设计 + 首轮真 LLM 共享重放 + 真随机顺序”？
 
 - **配对设计（Paired / Within-Unit Design）**：对**同一个随机抽出的实验单元**依次施加不同并发控制策略，计算同一单元上的配对差值 $D_i = Y_{\text{treatment}, i} - Y_{\text{control}, i}$。配对设计能将不同窗口在订单数量、商品提示词长度、代码复杂度上的个体差异噪声大幅抵消。
+- **首轮真 LLM 共享重放（场景②）**：为避免云端大模型即便在 `temperature=0` 下的微小波动导致不同并发组面临不同的初始冲突，每个 `(window, size)` 单元先并发**真实调用一次大模型**生成首轮分仓提案，并记录这批请求的真实并发墙钟耗时（`initial_wall_ms`）与 Token 消耗；随后同窗内所有并发组（`langgraph_last_value` / `langgraph_reducer` / `full_rerun` / `repair_only` / `merge_plus_rerun` / `merge_only` / `local_repair`）共享同一份真实 LLM 首轮提案（并将真实首轮耗时与 Token 完整计入各组总指标），保证绝对公平的冲突起点；串行组 `two_pl` 因逐笔读取最新库存，全程现场独立调用真实大模型；所有冲突后的重跑与局部修补阶段均现场独立调用真实大模型。
 - **顺序随机化（Randomization）**：在每个实验单元内部，使用独立随机种子（`seed + 1`）通过 `rng.shuffle` **真随机打乱各对比方案的执行顺序**，消除 API 时段抖动、服务端缓存预热与测量顺序偏差（History / Order Bias）。
 
 ---

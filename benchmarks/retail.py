@@ -234,15 +234,59 @@ async def ask_model(budget: ModelBudget, prompt: str) -> tuple[RepairAnswer, tup
     return answer, delta
 
 
-def aggregate_model_reports(budgets: dict[str, ModelBudget]) -> dict[str, int]:
+@dataclass(frozen=True)
+class InitialProposal:
+    order: str
+    plan: dict[str, int] | None
+    failure: str | None
+
+
+@dataclass(frozen=True)
+class InitialBatch:
+    proposals: dict[str, InitialProposal]
+    wall_ms: float
+    model_report: dict[str, int]
+
+
+def aggregate_model_reports(
+    budgets: dict[str, ModelBudget],
+    initial_batch: InitialBatch | None = None,
+) -> dict[str, int]:
     reports = [budget.report() for budget in budgets.values()]
     base = {key: sum(report[key] for report in reports) for key in ModelBudget(_ORDER_TIMEOUT).report()}
     base["input_tokens"] = sum(budget.usage[0] for budget in budgets.values())
     base["output_tokens"] = sum(budget.usage[1] for budget in budgets.values())
+    if initial_batch is not None:
+        for key, value in initial_batch.model_report.items():
+            base[key] = base.get(key, 0) + value
     return base
 
 
-async def run_langgraph_window(window: Window, size: int, arm: str) -> dict:
+async def collect_initial_proposals(window: Window, size: int) -> InitialBatch:
+    """Call the real LLM once concurrently per (window, size) so all concurrent arms share identical Round-1 proposals."""
+    orders = list(window.orders.items())[:size]
+    initial = initial_stock(orders)
+    reference = catalog_text(window)
+    budgets: dict[str, ModelBudget] = {}
+    proposals: dict[str, InitialProposal] = {}
+
+    async def fetch_one(order: str, quantity: int) -> None:
+        budget = budgets[order] = ModelBudget(_ORDER_TIMEOUT, max_requests=_MAX_MODEL_REQUESTS)
+        answer, _ = await ask_model(budget, build_prompt(reference, quantity, initial))
+        if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
+            proposals[order] = InitialProposal(order, None, answer.failure or "invalid_initial_allocation")
+        else:
+            proposals[order] = InitialProposal(order, dict(answer.plan), None)
+
+    start = time.perf_counter()
+    await asyncio.gather(*(fetch_one(order, quantity) for order, quantity in orders))
+    wall_ms = (time.perf_counter() - start) * 1000
+    return InitialBatch(proposals=proposals, wall_ms=wall_ms, model_report=aggregate_model_reports(budgets))
+
+
+async def run_langgraph_window(
+    window: Window, size: int, arm: str, *, initial_batch: InitialBatch | None = None,
+) -> dict:
     """Run real LLM agents directly on unmodified LangGraph channels without AgentOS."""
     orders = list(window.orders.items())[:size]
     initial = initial_stock(orders)
@@ -267,11 +311,18 @@ async def run_langgraph_window(window: Window, size: int, arm: str) -> dict:
             snapshot = {"primary": state["primary"], "backup": state["backup"]}
             await simultaneous.wait()
             reference = await catalog.ainvoke({"sku": window.sku})
-            answer, _ = await ask_model(budget, build_prompt(reference, quantity, snapshot))
-            if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
-                order_failures[order] = answer.failure or "invalid_initial_allocation"
-                return {"plans": []}
-            plan = answer.plan
+            if initial_batch is not None:
+                cached = initial_batch.proposals[order]
+                if cached.failure is not None or cached.plan is None:
+                    order_failures[order] = cached.failure or "invalid_initial_allocation"
+                    return {"plans": []}
+                plan = dict(cached.plan)
+            else:
+                answer, _ = await ask_model(budget, build_prompt(reference, quantity, snapshot))
+                if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
+                    order_failures[order] = answer.failure or "invalid_initial_allocation"
+                    return {"plans": []}
+                plan = answer.plan
             record = {"order": order, **plan}
             if arm == "langgraph_reducer":
                 return {"primary": -plan["primary"], "backup": -plan["backup"], "plans": [record]}
@@ -325,6 +376,7 @@ async def run_langgraph_window(window: Window, size: int, arm: str) -> dict:
         status = "completed" if accepted else "rejected"
         graph_errors = 0
         constraint_rejections = int(not accepted)
+    initial_wall_ms = initial_batch.wall_ms if initial_batch is not None else 0.0
     return {
         "window": f"{window.day}/{window.sku}", "arm": arm, "agents": size,
         "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
@@ -334,17 +386,22 @@ async def run_langgraph_window(window: Window, size: int, arm: str) -> dict:
         "status": status, "accepted": accepted, "graph_errors": graph_errors,
         "constraint_rejections": constraint_rejections,
         "error_type": error_type, "error": error,
-        "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": 0, "merged": 0,
+        "initial_wall_ms": initial_wall_ms,
+        "replayed_initial_proposals": initial_batch is not None,
+        "elapsed_ms": initial_wall_ms + elapsed, "queries": queries, "hard_conflicts": 0, "merged": 0,
         "recovery_ms": [],
-        **aggregate_model_reports(budgets),
+        **aggregate_model_reports(budgets, initial_batch),
         "recovery_failures": order_failures,
     }
 
 
-async def run_window(path: Path, window: Window, size: int, arm: str) -> dict:
+async def run_window(
+    path: Path, window: Window, size: int, arm: str, *, initial_batch: InitialBatch | None = None,
+) -> dict:
     """Run one contention window under a single real-LLM concurrency control arm."""
     if arm in _NATIVE_ARMS:
-        return await run_langgraph_window(window, size, arm)
+        return await run_langgraph_window(window, size, arm, initial_batch=initial_batch)
+    use_batch = initial_batch if (initial_batch is not None and arm != "two_pl") else None
     orders = list(window.orders.items())[:size]
     initial = initial_stock(orders)
     scope = f"{window.day}/{window.sku}/{arm}/{size}"
@@ -415,21 +472,27 @@ async def run_window(path: Path, window: Window, size: int, arm: str) -> dict:
 
         async def body(state):
             nonlocal first_attempt
+            is_first = first_attempt
+            first_attempt = False
             attempt = current_attempt()
             snapshot = {"primary": attempt.tracker["primary"], "backup": attempt.tracker["backup"]}
-            if arm != "two_pl" and first_attempt:
-                first_attempt = False
+            if arm != "two_pl" and is_first:
                 await simultaneous.wait()
-            else:
-                first_attempt = False
             call = {"name": "catalog", "args": {"sku": window.sku}, "id": "catalog", "type": "tool_call"}
             response = await tool_node.ainvoke([call])
             reference = response["messages"][0].content
-            answer, _ = await ask_model(budget, build_prompt(reference, quantity, snapshot))
-            if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
-                order_failures[order] = answer.failure or "invalid_initial_allocation"
-                return {}
-            plan = answer.plan
+            if is_first and use_batch is not None:
+                cached = use_batch.proposals[order]
+                if cached.failure is not None or cached.plan is None:
+                    order_failures[order] = cached.failure or "invalid_initial_allocation"
+                    return {}
+                plan = dict(cached.plan)
+            else:
+                answer, _ = await ask_model(budget, build_prompt(reference, quantity, snapshot))
+                if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
+                    order_failures[order] = answer.failure or "invalid_initial_allocation"
+                    return {}
+                plan = answer.plan
             attempt.remember(
                 [
                     HumanMessage(content=f"Fulfill {quantity} items of {window.sku}."),
@@ -445,12 +508,21 @@ async def run_window(path: Path, window: Window, size: int, arm: str) -> dict:
             snapshot = {"primary": tracker["primary"], "backup": tracker["backup"]}
             await simultaneous.wait()
             reference = await catalog.ainvoke({"sku": window.sku})
-            answer, _ = await ask_model(budget, build_prompt(reference, quantity, snapshot))
-            if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
-                order_failures[order] = answer.failure or "invalid_initial_allocation"
-                merge_results.append({"order": order, "status": "invalid_proposal"})
-                return
-            for key, amount in answer.plan.items():
+            if use_batch is not None:
+                cached = use_batch.proposals[order]
+                if cached.failure is not None or cached.plan is None:
+                    order_failures[order] = cached.failure or "invalid_initial_allocation"
+                    merge_results.append({"order": order, "status": "invalid_proposal"})
+                    return
+                plan = dict(cached.plan)
+            else:
+                answer, _ = await ask_model(budget, build_prompt(reference, quantity, snapshot))
+                if answer.failure is not None or not is_valid_plan(answer.plan, quantity):
+                    order_failures[order] = answer.failure or "invalid_initial_allocation"
+                    merge_results.append({"order": order, "status": "invalid_proposal"})
+                    return
+                plan = answer.plan
+            for key, amount in plan.items():
                 if amount:
                     tracker.add(key, -amount)
             result = await coordinator.commit(tracker)
@@ -510,6 +582,7 @@ async def run_window(path: Path, window: Window, size: int, arm: str) -> dict:
             for entry in result["commits"] if entry["recovery"]["failure"] is not None
         },
     }
+    initial_wall_ms = use_batch.wall_ms if use_batch is not None else 0.0
     return {
         "window": f"{window.day}/{window.sku}", "arm": arm, "agents": size,
         "invoices": [order for order, _ in orders], "fulfilled": len(fulfilled_orders),
@@ -518,9 +591,11 @@ async def run_window(path: Path, window: Window, size: int, arm: str) -> dict:
         "initial_stock": initial, "final_stock": stock,
         "status": "completed", "graph_errors": 0, "error_type": None, "error": None,
         "constraint_rejections": 0,
-        "elapsed_ms": elapsed, "queries": queries, "hard_conflicts": conflicts, "merged": merged,
+        "initial_wall_ms": initial_wall_ms,
+        "replayed_initial_proposals": use_batch is not None,
+        "elapsed_ms": initial_wall_ms + elapsed, "queries": queries, "hard_conflicts": conflicts, "merged": merged,
         "recovery_ms": [run["duration_ms"] for run in recoveries],
-        **aggregate_model_reports(budgets),
+        **aggregate_model_reports(budgets, use_batch),
         "recovery_failures": recovery_failures,
     }
 
@@ -587,14 +662,16 @@ async def main(args) -> None:
     sampled = sample_windows(workload, max(args.agents), args.windows, args.seed)
     order_rng = random.Random(args.seed + 1)
     results = []
+    has_concurrent_arm = any(arm != "two_pl" for arm in arms)
     with tempfile.TemporaryDirectory(prefix="agentos-retail-") as directory:
         path = Path(directory) / "replay.db"
         for size in args.agents:
             for window in sampled:
+                batch = await collect_initial_proposals(window, size) if has_concurrent_arm else None
                 ordered = list(arms)
                 order_rng.shuffle(ordered)
                 for arm in ordered:
-                    results.append(await run_window(path, window, size, arm))
+                    results.append(await run_window(path, window, size, arm, initial_batch=batch))
     with args.dataset.open("rb") as dataset:
         digest = hashlib.file_digest(dataset, "sha256").hexdigest()
     report = {
@@ -602,6 +679,7 @@ async def main(args) -> None:
         "rows_requested": args.rows,
         "seed": args.seed,
         "suite": args.suite,
+        "initial_proposal_mode": "shared_live_llm_replay",
         "langgraph_version": version("langgraph"),
         "langgraph_graph_module": graph_module.__file__,
         "model": os.environ.get("AGENTOS_MODEL_ID", "deepseek-flash"),

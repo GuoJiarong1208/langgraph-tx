@@ -413,3 +413,45 @@ async def test_model_reducer_accepts_valid_complementary_allocations(tmp_path, m
     assert h["N=2"]["H1.2_completion_vs_langgraph_reducer"]["significant_005"]
     assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["control_only"] == 8
     assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["significant_005"]
+
+
+@pytest.mark.asyncio
+async def test_retail_shared_initial_llm_batch_replays_fairly_and_accounts_tokens(tmp_path, monkeypatch):
+    prompts: list[str] = []
+    monkeypatch.setattr(model, "live_model", _fake_retail_model(prompts))
+    window = retail.Window(1, "85123A", {"first": 5, "second": 5}, "HEART T-LIGHT HOLDER", 2.55)
+
+    # Round-1 real LLM calls happen exactly once (2 calls for 2 orders).
+    batch = await retail.collect_initial_proposals(window, 2)
+    assert len(prompts) == 2
+    assert batch.model_report["model_calls"] == 2
+    assert batch.model_report["input_tokens"] == 24
+    assert batch.model_report["output_tokens"] == 10
+    assert batch.proposals["first"].plan == {"primary": 5, "backup": 0}
+    assert batch.proposals["second"].plan == {"primary": 5, "backup": 0}
+
+    # Concurrent arms reuse batch without extra Round-1 live_model calls, while still accounting Round-1 cost.
+    lv = await retail.run_window(tmp_path / "s.db", window, 2, "langgraph_last_value", initial_batch=batch)
+    red = await retail.run_window(tmp_path / "s.db", window, 2, "langgraph_reducer", initial_batch=batch)
+    mo = await retail.run_window(tmp_path / "s.db", window, 2, "merge_only", initial_batch=batch)
+    assert len(prompts) == 2  # Zero extra LLM calls for non-repair arms!
+    assert lv["replayed_initial_proposals"] is True and lv["model_calls"] == 2 and lv["tokens"] == 34
+    assert red["replayed_initial_proposals"] is True and red["status"] == "rejected" and red["model_calls"] == 2
+    assert mo["replayed_initial_proposals"] is True and mo["fulfilled"] == 1 and mo["model_calls"] == 2
+
+    # local_repair and full_rerun only spend 1 live LLM call each (for conflict repair), total model_calls = 3.
+    lr = await retail.run_window(tmp_path / "s.db", window, 2, "local_repair", initial_batch=batch)
+    assert len(prompts) == 3
+    assert lr["replayed_initial_proposals"] is True and lr["fulfilled"] == 2
+    assert lr["queries"] == 2 and lr["model_calls"] == 3 and lr["tokens"] == 51
+
+    fr = await retail.run_window(tmp_path / "s.db", window, 2, "full_rerun", initial_batch=batch)
+    assert len(prompts) == 4
+    assert fr["replayed_initial_proposals"] is True and fr["fulfilled"] == 2
+    assert fr["queries"] == 3 and fr["model_calls"] == 3 and fr["tokens"] == 51
+
+    # two_pl ignores initial_batch and calls the LLM live sequentially on up-to-date stock (2 calls).
+    tpl = await retail.run_window(tmp_path / "s.db", window, 2, "two_pl", initial_batch=batch)
+    assert len(prompts) == 6
+    assert tpl["replayed_initial_proposals"] is False and tpl["fulfilled"] == 2
+    assert tpl["hard_conflicts"] == 0 and tpl["model_calls"] == 2 and tpl["tokens"] == 34
