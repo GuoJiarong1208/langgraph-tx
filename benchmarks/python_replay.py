@@ -364,6 +364,9 @@ async def replay(
                     candidate = merged_clean
                 elif model:
                     answer, _ = await whole_file_merge(current_file)
+                    if answer.failure == "model_output_truncated":
+                        marked = await asyncio.to_thread(mark_conflicts, work, base, current_file, source)
+                        answer = await repair_blocks(marked, path, budget)
                     if answer.failure is not None or not isinstance(answer.plan, dict) or not isinstance(answer.plan.get("source"), str):
                         raise ProposalRejected(answer.failure or "invalid_merged_source")
                     candidate = answer.plan["source"]
@@ -442,6 +445,8 @@ async def replay(
         "entered_recovery": entered_recovery,
         "merged": merged_count,
         "hard_conflicts": int(entered_recovery),
+        "repair_attempts": right_result["recovery"]["attempts"] if entered_recovery else 0,
+        "serial_fallbacks": int(right_result["recovery"]["fallback"]) if entered_recovery else 0,
         "violations": int((not committed_valid) or (not pub_matches)),
         "conflict_reason": right_result["conflict"]["reason"] if right_result["conflict"] else None,
         "recovery": right_result["recovery"],
@@ -488,6 +493,8 @@ def summarize_cases(cases: list[dict], arms: tuple[str, ...]) -> dict:
             "cases": n_cases,
             "hard_conflicts": hard_conflicts,
             "merged": merged,
+            "repair_attempts": sum(row.get("repair_attempts", 0) for row in rows),
+            "serial_fallbacks": sum(row.get("serial_fallbacks", 0) for row in rows),
             "auto_merge_ratio": merged / total_conflicts if total_conflicts else None,
             "published_repairs": published_repairs,
             "completion_rate": published_repairs / n_cases if n_cases else 0.0,

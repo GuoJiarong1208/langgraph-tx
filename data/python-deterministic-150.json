@@ -1,0 +1,1636 @@
+{
+  "dataset": "https://huggingface.co/datasets/JetBrains/git_good_bench",
+  "sha256": "b952d71899adfb09b8de913647b784c378a706d1951e17969d000d9101718b5e",
+  "matching_rows": 150,
+  "cases": [
+    {
+      "id": "kav_k_gptdiscord_merge_0010",
+      "file": "cogs/gpt_3_commands_and_converser.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 408.32429996225983,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.537500027567148
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "obsei_obsei_merge_0000",
+      "file": "obsei/source/twitter_source.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 271.0170999635011,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.211600038222969
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "pyparsing_pyparsing_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "google_clusterfuzz_merge_0002",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "jesse_ai_jesse_merge_0009",
+      "file": "jesse/modes/backtest_mode.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 354.64810009580106,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 15.752000035718083
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "toblerity_fiona_merge_0000",
+      "file": "fiona/__init__.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 284.2011000029743,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 13.616199954412878
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "run_llama_llama_parse_merge_0001",
+      "file": "llama_parse/base.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 385.3873999323696,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 14.736999990418553
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "sublimelsp_lsp_merge_0008",
+      "file": "plugin/core/windows.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 429.0880999760702,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 20.04930004477501
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "commaai_openpilot_merge_0000",
+      "file": "selfdrive/test/test_onroad.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 247.46380001306534,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 7.854299969039857
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "opendilab_di_engine_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "zenml_io_zenml_merge_0002",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "autodistill_autodistill_merge_0000",
+      "excluded": "The read operation timed out"
+    },
+    {
+      "id": "eosphoros_ai_DB_GPT_merge_0001",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "celery_kombu_merge_0000",
+      "file": "kombu/entity.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 363.3333999896422,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.63329996354878
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "nvidia_nemo_merge_0145",
+      "file": "nemo/collections/llm/inference/base.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 267.4578999867663,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.340600063093007
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "jesse_ai_jesse_merge_0000",
+      "file": "jesse/modes/backtest_mode.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 344.6842000121251,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.554599993862212
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "unit8co_darts_merge_0004",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "argilla_io_argilla_merge_0003",
+      "file": "src/argilla/server/models/questions.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 282.8152000438422,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.879200068302453
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "khronosgroup_gltf_blender_io_merge_0042",
+      "file": "addons/io_scene_gltf2/__init__.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 408.4879000438377,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.38009999319911
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "argilla_io_argilla_merge_0010",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "aws_sagemaker_python_sdk_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "kivy_python_for_android_merge_0002",
+      "file": "pythonforandroid/__init__.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 227.60130011010915,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.059200015850365
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "colour_science_colour_merge_0000",
+      "file": "colour/colorimetry/spectrum.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 1084.4343999633566,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.233599994331598
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "microsoft_deepspeed_mii_merge_0004",
+      "file": "examples/local/question-answering-example.py",
+      "arm": "merge_only",
+      "status": "merged",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 411.0376000171527,
+      "entered_recovery": false,
+      "conflict_reason": null,
+      "recovery": {
+        "attempts": 0,
+        "cached_tokens": 0,
+        "duration_ms": 0,
+        "failure": null,
+        "fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "PrefectHQ_marvin_merge_0010",
+      "file": "src/marvin/utilities/strings.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 252.36029992811382,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.700599893927574
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "getsentry_sentry_python_merge_0003",
+      "file": "sentry_sdk/integrations/opentelemetry/integration.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 285.9952999278903,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.435099946334958
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "avaiga_taipy_merge_0000",
+      "file": "taipy/__init__.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 284.6544000785798,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.077599949203432
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "pytorch_rl_merge_0000",
+      "file": "test/test_collector.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 320.9665999747813,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.236799949780107
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "ethereum_web3_py_merge_0000",
+      "file": "setup.py",
+      "arm": "merge_only",
+      "status": "merged",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 333.0871000653133,
+      "entered_recovery": false,
+      "conflict_reason": null,
+      "recovery": {
+        "attempts": 0,
+        "cached_tokens": 0,
+        "duration_ms": 0,
+        "failure": null,
+        "fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "fedml_ai_fedml_merge_0067",
+      "file": "python/fedml/core/security/fedml_attacker.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 266.9606999261305,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.260799968615174
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "nerfstudio_project_nerfstudio_merge_0034",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "yelp_paasta_merge_0049",
+      "file": "paasta_tools/cli/cmds/secret.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 390.41490003000945,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.700200007297099
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "h2oai_h2o_llmstudio_merge_0000",
+      "file": "llm_studio/src/utils/data_utils.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 305.1678000483662,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.406400008127093
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "microsoft_promptflow_merge_0092",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "huggingface_transformers_merge_0008",
+      "file": "src/transformers/models/cohere/modeling_cohere.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 369.6075000334531,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.133800027891994
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "marqo_ai_marqo_merge_0010",
+      "file": "tests/s2_inference/test_large_model_encoding.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 297.33289999421686,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.865600033663213
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "scverse_scvi_tools_merge_0000",
+      "file": "src/scvi/model/base/_archesmixin.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 343.1332000764087,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.09579997137189
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "pytorch_torchtitan_merge_0014",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "plotly_dash_merge_0002",
+      "file": "components/dash-core-components/tests/integration/graph/test_graph_basics.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 269.96910001616925,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.823400014080107
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "manimcommunity_manim_merge_0004",
+      "file": "manim/renderer/opengl_renderer.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 407.2149000130594,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 25.90579993557185
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "sparckles_robyn_merge_0003",
+      "file": "robyn/__init__.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 354.2363999877125,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.199899949133396
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "zenml_io_zenml_merge_0024",
+      "file": "src/zenml/exceptions.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 319.6712000062689,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.596700012683868
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "schemathesis_schemathesis_merge_0000",
+      "file": "benches/schema.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 285.26250005234033,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.51930000539869
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "moj_analytical_services_splink_merge_0003",
+      "file": "splink/comparison_level_library.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 451.28989999648184,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.443899965845048
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "google_jax_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "lavague_ai_LaVague_merge_0002",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "boto_botocore_merge_0000",
+      "excluded": "Source exceeds replay size limit"
+    },
+    {
+      "id": "encode_uvicorn_merge_0000",
+      "file": "uvicorn/middleware/proxy_headers.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 302.51599999610335,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 10.531999985687435
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "kozea_weasyprint_merge_0000",
+      "file": "weasyprint/text/fonts.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 304.0400000754744,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.655300062149763
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "hhursev_recipe_scrapers_merge_0000",
+      "file": "recipe_scrapers/_schemaorg.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 309.9756999872625,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 12.630299897864461
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "readthedocs_readthedocs_org_merge_0001",
+      "file": "readthedocs/search/api.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 335.8785000164062,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.301699909381568
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "opencv_opencv_python_merge_0000",
+      "file": "setup.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 319.93959995452315,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 8.58010002411902
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "robusta_dev_krr_merge_0002",
+      "file": "robusta_krr/core/integrations/prometheus/loader.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 352.6751999743283,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.804100009612739
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "mlcommons_inference_merge_0000",
+      "file": "tools/submission/generate-final-report.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 340.44260007794946,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.315200012177229
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "google_timesketch_merge_0000",
+      "file": "cli_client/python/timesketch_cli_client/cli.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 564.571899943985,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 12.073200079612434
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "qiskit_qiskit_merge_0001",
+      "file": "qiskit/__init__.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 313.9939000830054,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 9.204000001773238
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "robusta_dev_krr_merge_0005",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "sqlfluff_sqlfluff_merge_0000",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "abi_screenshot_to_code_merge_0002",
+      "excluded": "<urlopen error _ssl.c:1064: The handshake operation timed out>"
+    },
+    {
+      "id": "wenet_e2e_wenet_merge_0001",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "adap_flower_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "abi_screenshot_to_code_merge_0001",
+      "excluded": "<urlopen error _ssl.c:1064: The handshake operation timed out>"
+    },
+    {
+      "id": "alanjds_drf_nested_routers_merge_0002",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "subzeroid_instagrapi_merge_0001",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "microsoft_deepspeed_merge_0050",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "onnx_onnx_merge_0002",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "huggingface_accelerate_merge_0000",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "eleutherai_gpt_neox_merge_0004",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "lyft_cartography_merge_0008",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "explosion_spacy_merge_0002",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "modin_project_modin_merge_0000",
+      "file": "modin/engines/ray/generic/io.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 190.68599992897362,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 6.0761000495404005
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "google_jax_merge_0001",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "explosion_spacy_merge_0016",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "langroid_langroid_merge_0003",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "langroid_langroid_merge_0000",
+      "file": "tests/main/test_llm.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 450.88539994321764,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 17.89939997252077
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "dask_distributed_merge_0000",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "tinygrad_tinygrad_merge_0001",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "pyro_ppl_numpyro_merge_0003",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "vocodedev_vocode_python_merge_0007",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "analogj_lexicon_merge_0003",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "toblerity_fiona_merge_0007",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "facebookresearch_habitat_lab_merge_0043",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "google_timesketch_merge_0002",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "google_flax_merge_0009",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "pytorch_vision_merge_0000",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "sparckles_robyn_merge_0002",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "vocodedev_vocode_python_merge_0003",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "imoneoi_openchat_merge_0000",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "explosion_spacy_merge_0010",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "microsoft_olive_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "aws_aws_sdk_pandas_merge_0004",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "MeetKai_functionary_merge_0000",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "huggingface_peft_merge_0001",
+      "file": "src/peft/tuners/lora.py",
+      "arm": "merge_only",
+      "status": "conflict",
+      "validation": "syntax",
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 429.8639999469742,
+      "entered_recovery": true,
+      "conflict_reason": "Concurrent changes could not be merged with the proposal",
+      "recovery": {
+        "attempts": 1,
+        "fallback": false,
+        "failure": "no_valid_plan",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0,
+        "duration_ms": 11.816299986094236
+      },
+      "publication_matches_committed_version": true,
+      "matches_historical_merge_ast": false,
+      "pair_complete": true
+    },
+    {
+      "id": "modelscope_data_juicer_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "eth_sri_lmql_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "gpflow_gpflow_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "emissary_ingress_emissary_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "abhinavsingh_proxy_py_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "stanford_crfm_helm_merge_0007",
+      "excluded": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>"
+    },
+    {
+      "id": "netflix_lemur_merge_0008",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "archivebox_archivebox_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "geopandas_geopandas_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "pyparsing_pyparsing_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "qutip_qutip_merge_0002",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "aws_aws_sam_cli_merge_0005",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "nedbat_coveragepy_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "locustio_locust_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "napari_napari_merge_0002",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "pyvista_pyvista_merge_0035",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "openmined_pysyft_merge_0076",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "numba_numba_merge_0008",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "aurelio_labs_semantic_router_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "open_mmlab_mmengine_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "rusty1s_pytorch_scatter_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "atopile_atopile_merge_0004",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "nerfstudio_project_nerfstudio_merge_0029",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "tiangolo_sqlmodel_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "sparckles_robyn_merge_0005",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "arc53_docsgpt_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "google_deepmind_optax_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "sktime_sktime_merge_0036",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "streamlit_streamlit_merge_0032",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "pyro_ppl_pyro_merge_0034",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "giskard_ai_giskard_merge_0059",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "allenai_OLMo_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "pytorch_TensorRT_merge_0073",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "instaloader_instaloader_merge_0005",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "huggingface_text_generation_inference_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "pennylaneai_pennylane_merge_0026",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "onnx_onnx_merge_0001",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "opendilab_di_engine_merge_0004",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "Lightning_AI_litgpt_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "dlt_hub_dlt_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "bridgecrewio_checkov_merge_0014",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "theoehrly_fast_f1_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "joaomdmoura_crewAI_merge_0022",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "mandiant_capa_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "Codium_ai_pr_agent_merge_0010",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "predibase_lorax_merge_0000",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "mic_dkfz_nnunet_merge_0001",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "dgtlmoon_changedetection_io_merge_0007",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "subzeroid_instagrapi_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "tiny_pilot_tinypilot_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "robusta_dev_robusta_merge_0007",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "huggingface_text_generation_inference_merge_0006",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "sodadata_soda_core_merge_0000",
+      "excluded": "Pilot requires one conflicted Python file"
+    },
+    {
+      "id": "tum_pbs_phiflow_merge_0004",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "jittor_jittor_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "avaiga_taipy_merge_0001",
+      "excluded": "HTTP 403"
+    },
+    {
+      "id": "deepset_ai_haystack_merge_0001",
+      "excluded": "HTTP 403"
+    }
+  ],
+  "model": null,
+  "incomplete_cases": 0,
+  "summary": {
+    "merge_only": {
+      "hard_conflicts": 42,
+      "published_repairs": 0,
+      "historical_ast_matches": 0,
+      "pytest_cases": 0,
+      "pytest_passes": 0,
+      "recovery_ms": 470.1278997818008,
+      "model_calls": 0,
+      "model_usage_unknown": 0,
+      "tokens": 0,
+      "cached_tokens": 0,
+      "truncations": 0
+    }
+  }
+}

@@ -4,6 +4,7 @@ Implements pure-Python statistics aligned with controlled paired/factorial desig
 - Descriptive stats: mean, sd, median, Q1, Q3, IQR, P95
 - Paired continuous test: Wilcoxon signed-rank test (exact for n <= 16, normal approx with tie correction for n > 16)
 - Paired binary test: Exact two-sided McNemar binomial test
+- Family-wise significance: Holm-adjusted p-values within each concurrency group
 """
 
 from __future__ import annotations
@@ -172,6 +173,36 @@ def _paired_rows(
     ]
 
 
+def holm_adjust(p_values: Sequence[float]) -> list[float]:
+    """Adjust one family of p-values with the Holm step-down procedure."""
+    ordered = sorted(enumerate(p_values), key=lambda item: item[1])
+    adjusted = [0.0] * len(p_values)
+    running = 0.0
+    for rank, (index, value) in enumerate(ordered):
+        running = max(running, (len(p_values) - rank) * value)
+        adjusted[index] = min(1.0, running)
+    return adjusted
+
+
+def _p_value_entries(node):
+    if isinstance(node, dict):
+        if node.get("p_value") is not None:
+            yield node
+        for value in node.values():
+            yield from _p_value_entries(value)
+
+
+def _apply_holm_family(tests: dict[str, Any]) -> None:
+    entries = list(_p_value_entries(tests))
+    adjusted = holm_adjust([entry["p_value"] for entry in entries])
+    for entry, p_adjusted in zip(entries, adjusted):
+        entry["p_adjusted"] = p_adjusted
+        entry["significant_005"] = p_adjusted < 0.05
+    tests["_multiple_comparison"] = {
+        "method": "holm", "family": "all hypotheses within group", "m": len(entries),
+    }
+
+
 def build_hypothesis_tests(
     rows: Sequence[dict[str, Any]],
     *,
@@ -282,5 +313,6 @@ def build_hypothesis_tests(
                 tests[name] = entry
 
         if tests:
+            _apply_holm_family(tests)
             output[label] = tests
     return output

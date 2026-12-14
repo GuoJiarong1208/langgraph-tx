@@ -26,7 +26,7 @@ from langgraph.errors import InvalidUpdateError
 from langgraph.graph import END, START, StateGraph
 
 from agentos import (
-    CommitCoordinator, Intent, QuotaMerger, RecoveryPolicy, RepairAnswer, SQLiteStore,
+    CommitCoordinator, Intent, QuotaMerger, RecoveryPolicy, RepairAnswer, RecordWrite, SQLiteStore,
     concurrent_node, current_attempt, merge_commit_records, nonnegative,
 )
 from benchmarks.stats import build_hypothesis_tests, descriptive_stats
@@ -63,7 +63,7 @@ class Slots(TypedDict):
 
 
 def _make_native_schema(slot_names: list[str], reducer: bool):
-    fields: dict[str, object] = {"plans": Annotated[list[dict], add]}
+    fields: dict[str, object] = {"plans": Annotated[list[dict], add], "accepted": bool}
     for name in slot_names:
         fields[name] = Annotated[int, add] if reducer else int
     return TypedDict("NativeSlotsState", fields)
@@ -132,7 +132,18 @@ async def run_native_trial(arm: str, size: int, trial: int, ops: list[tuple[str,
         name = f"agent_{index:02}"
         graph.add_node(name, make_branch(index, target, delta))
         graph.add_edge(START, name)
-        graph.add_edge(name, END)
+        graph.add_edge(name, "validate" if arm == "langgraph_reducer" else END)
+    if arm == "langgraph_reducer":
+        def validate(state):
+            if all(state[key] >= 0 for key in initial):
+                return {"accepted": True}
+            return {
+                **{key: initial[key] - state[key] for key in initial},
+                "accepted": False,
+            }
+
+        graph.add_node("validate", validate)
+        graph.add_edge("validate", END)
 
     compiled = graph.compile()
     start = time.perf_counter()
@@ -144,6 +155,7 @@ async def run_native_trial(arm: str, size: int, trial: int, ops: list[tuple[str,
             "arm": arm, "agents": size, "trial": trial, "elapsed_ms": elapsed,
             "workload": "split" if split else "quota",
             "status": "error", "graph_errors": 1, "error_type": type(exc).__name__,
+            "accepted": False, "constraint_rejections": 0,
             "fulfilled": 0, "offered": size, "violations": None,
             "hard_conflicts": 0, "merged": 0, "retries": 0,
             "extra_inference_ms": 0.0, "recoveries": 0, "recovery_ms": [],
@@ -151,13 +163,15 @@ async def run_native_trial(arm: str, size: int, trial: int, ops: list[tuple[str,
         }
     elapsed = (time.perf_counter() - start) * 1000
     final = {k: output[k] for k in initial}
-    fulfilled = sum(1 for item in output["plans"] if item["deducted"] > 0)
-    deducted = sum(item["deducted"] for item in output["plans"])
+    accepted = output.get("accepted", True)
+    fulfilled = sum(1 for item in output["plans"] if accepted and item["deducted"] > 0)
+    deducted = sum(item["deducted"] for item in output["plans"]) if accepted else 0
     violations = int(min(final.values()) < 0 or sum(final.values()) != sum(initial.values()) - deducted)
     return {
         "arm": arm, "agents": size, "trial": trial, "elapsed_ms": elapsed,
         "workload": "split" if split else "quota",
-        "status": "completed", "graph_errors": 0, "error_type": None,
+        "status": "completed" if accepted else "rejected", "graph_errors": 0, "error_type": None,
+        "accepted": accepted, "constraint_rejections": int(not accepted),
         "fulfilled": fulfilled, "offered": size, "violations": violations,
         "hard_conflicts": 0, "merged": 0, "retries": 0,
         "extra_inference_ms": 0.0, "recoveries": 0, "recovery_ms": [],
@@ -295,6 +309,16 @@ async def run_trial(
     def make_repairer(index: int, target: str, delta: int):
         first_attempt = True
 
+        def stage(attempt):
+            fields = ("slot_0", "slot_1") if split else (target,)
+            attempt.stage(
+                "deduction",
+                lambda before, after: RecordWrite(
+                    "deductions", str(index),
+                    {key: before.state[key] - after.state[key] for key in fields},
+                ),
+            )
+
         async def body(state):
             nonlocal first_attempt
             attempt = current_attempt()
@@ -323,6 +347,7 @@ async def run_trial(
                     {"amount": delta},
                 )
                 attempt.tracker.add(target, -delta)
+            stage(attempt)
 
         async def repair(request):
             current = request.current
@@ -339,6 +364,7 @@ async def run_trial(
                         attempt.tracker.add(key, -amount)
             else:
                 attempt.tracker.add(target, -plan["amount"])
+            stage(attempt)
 
         policy = RecoveryPolicy(
             lambda state: Intent(f"agent_{index}", {"delta": delta, "slot": target}),
@@ -374,10 +400,14 @@ async def run_trial(
         merged = sum(1 for entry in commits if entry["status"] == "merged")
         recovery_ms = [entry["recovery"]["duration_ms"] for entry in commits if "initial_attempt" in entry]
         retries_spent = 0
-        violations = int(min(final.values()) < 0)
+        repair_attempts = sum(entry["recovery"]["attempts"] for entry in commits if "initial_attempt" in entry)
+        serial_fallbacks = sum(entry["recovery"]["fallback"] for entry in commits if "initial_attempt" in entry)
+        records = [await store.record("deductions", str(index)) for index in range(size)]
+        deducted = sum(sum(record.values()) for record in records if record is not None)
     else:
         fulfilled = sum(1 for amount in amounts.values() if amount > 0)
         retries_spent = sum(rerun_retries.values())
+        repair_attempts = serial_fallbacks = 0
         if arm == "merge_only":
             merged = sum(1 for st in statuses.values() if st == "merged")
             hard_conflicts = sum(1 for st in statuses.values() if st == "conflict")
@@ -391,14 +421,19 @@ async def run_trial(
             hard_conflicts = 0
             recovery_ms = []
         deducted = sum(amounts.values())
-        violations = int(min(final.values()) < 0 or sum(final.values()) != sum(initial.values()) - deducted)
+    violations = int(
+        min(final.values()) < 0 or sum(final.values()) != sum(initial.values()) - deducted
+    )
 
     return {
         "arm": arm, "agents": size, "trial": trial, "elapsed_ms": elapsed,
         "workload": "split" if split else "quota",
         "status": "completed", "graph_errors": 0, "error_type": None,
+        "accepted": True, "constraint_rejections": 0,
         "fulfilled": fulfilled, "offered": size, "violations": violations,
         "hard_conflicts": hard_conflicts, "merged": merged, "retries": retries_spent,
+        "repair_attempts": repair_attempts, "serial_fallbacks": serial_fallbacks,
+        "deducted": deducted,
         "extra_inference_ms": retries_spent * delay * 1000,
         "recoveries": len(recovery_ms), "recovery_ms": recovery_ms,
         "commit_metrics": asdict(coordinator.metrics()),
@@ -429,11 +464,14 @@ def summary(results: list[dict]) -> dict:
             "completion_rate": fulfilled / offered if offered else 0.0,
             "graph_errors": graph_errors,
             "crash_rate": graph_errors / trials if trials else 0.0,
+            "constraint_rejections": sum(row.get("constraint_rejections", 0) for row in rows),
             "violations": violations,
             "violation_checks": violation_checks,
             "violation_rate": violations / violation_checks if violation_checks else None,
             "hard_conflicts": hard_conflicts,
             "merged": merged,
+            "repair_attempts": sum(row.get("repair_attempts", 0) for row in rows),
+            "serial_fallbacks": sum(row.get("serial_fallbacks", 0) for row in rows),
             "auto_merge_ratio": merged / total_conflicts if total_conflicts else None,
             "retries": sum(row["retries"] for row in rows),
             "extra_inference_ms": sum(row["extra_inference_ms"] for row in rows),

@@ -43,8 +43,8 @@ python -m benchmarks.python_replay data/git_good_bench.csv --cache data/replay-c
 
 竞争微基准无需外部数据，用确定性模拟 Agent 测定纯系统开销。$N \in \{2,4,8,16\}$ 个 Agent 并发扣减共享配额槽，`--hotspot` 控制热点槽冲突率，`--delay` 模拟推理时延。五个对照方案共享同一份种子负载：`native`（无版本保护的共享字典读写，最后写入覆盖）、`two_pl`（悲观锁串行化整个读、推理与提交）、`full_rerun`（朴素乐观重跑）、`merge_only`（仅确定性合并消融，无修补）和 `local_repair`（完整系统）。
 
-零售脚本从真实订单生成竞争窗口，配置 `DEEPSEEK_API_KEY` 后运行全模型配对实验。`--suite main` 比较默认通道、Reducer、2PL、整轮重跑和局部修补，`--suite ablation` 运行合并器 × 恢复策略的正交消融。所有组的初始分配都由模型根据相同目录、订单、库存与业务约束提示生成，不使用本地规则替代。原生 Reducer 在归约后校验业务约束，非法候选整窗拒绝且不修补；`full_rerun` 重新查询商品目录并生成分配，`local_repair` 复用有效目录信息并修订原分配。`--seed` 同时固定无放回窗口抽样和窗口内方案随机顺序，种子与抽样清单一并写入结果。默认模型为 `deepseek-flash`，可通过 `AGENTOS_MODEL_BASE_URL` 和 `AGENTOS_MODEL_ID` 配置兼容的 Chat Completions 服务。
+零售脚本从真实订单生成竞争窗口，配置 `DEEPSEEK_API_KEY` 后运行全模型配对实验。`--suite main` 比较默认通道、Reducer、2PL、整轮重跑和局部修补，`--suite ablation` 运行合并器 × 恢复策略的正交消融。每个窗口和并发度只生成一批共享初始模型提案，所有并发方案重放同一批提案，初始成本计入各组，恢复阶段再追加模型调用。原生 Reducer 在归约后校验业务约束，非法候选整窗拒绝且不修补；各组单次模型输出上限统一为 8000 Token；`full_rerun` 重新查询商品目录并生成分配，`local_repair` 复用有效目录信息并修订原分配。`--seed` 同时固定无放回窗口抽样和窗口内方案随机顺序，种子与抽样清单一并写入结果。默认模型为 `deepseek-flash`，可通过 `AGENTOS_MODEL_BASE_URL` 和 `AGENTOS_MODEL_ID` 配置兼容的 Chat Completions 服务。
 
-代码脚本重放公开 Git 冲突。追加 `--model` 后，每个案例轮换执行局部冲突块修补和整文件模型合并。每组最多 3 次模型请求，每次最多 8,192 输出 Token。局部方案按冲突块分批，截断时视剩余请求预算拆批，所有块拼齐后才校验和发布。结果记录模型调用、截断、耗时、发布版本和与历史解法的 AST 匹配。默认重放校验 Python 语法。 [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) · [GitGoodBench Lite](https://huggingface.co/datasets/JetBrains/git_good_bench)
+代码脚本重放公开 Git 冲突，配置 `DEEPSEEK_API_KEY` 后按 `--suite` 执行模型实验。每组最多 3 次模型请求，每次最多 8,192 输出 Token。局部方案按冲突块分批，截断时视剩余请求预算拆批，所有块拼齐后才校验和发布。2PL 先尝试整文件模型合并，遇到 `model_output_truncated` 时也回退到冲突块分批修复；仍失败则保留明确错误。结果记录模型调用、截断、耗时、发布版本和与历史解法的 AST 匹配。默认重放校验 Python 语法。 [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) · [GitGoodBench Lite](https://huggingface.co/datasets/JetBrains/git_good_bench)
 
 需要项目级回归时，追加 `--pytest-project "案例ID=本地项目目录"`，可按案例重复提供。为同一案例提供与历史合并版本对应的受信检出，并预先准备好该项目的测试依赖。两组都在检出的临时副本中替换目标文件，运行 `python -m pytest -q`，每次测试限时 60 秒。报告区分语法校验和 `pytest` 验收。项目测试会执行候选代码，应在适用于该代码的隔离环境中运行。

@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | `native`（旧名） | 无并发控制的普通共享字典读写，强制旧快照覆盖；实际是 `unprotected_lww` 故障注入，不代表原生 LangGraph 通道 | 本系统的故障注入对照 |
 | `langgraph_last_value` | 未修改的 LangGraph 默认通道：同超步写同一普通字段，记录真实 `InvalidUpdateError` | 直接运行 `langgraph==1.2.22` |
-| `langgraph_reducer` | 未修改的 LangGraph Reducer：库存字段使用 `Annotated[int, operator.add]`，订单方案列表使用列表归约 | 直接运行 `langgraph==1.2.22` |
+| `langgraph_reducer` | 原生 LangGraph Reducer + 原生图节点业务校验：库存字段使用 `Annotated[int, operator.add]`，候选非法时整轮拒绝并恢复初始库存，不修补 | 直接运行 `langgraph==1.2.22` |
 | `two_pl` | 严格两阶段锁：读、推理、提交全程持锁 | Eswaran et al., SIGMOD 1976；Bernstein & Goodman, ACM Computing Surveys 1981 |
 | `naive_occ`（零售中称 `full_rerun`） | 朴素乐观并发控制：版本校验失败即整节点回滚重跑，推理与工具查询全部重做 | Kung & Robinson, ACM TODS 1981 |
 | `merge_only` | 消融组：仅确定性合并器（QuotaMerger），无修补通道 | 本系统消融；思想邻近 CRDT（Shapiro et al. 2011） |
@@ -35,7 +35,7 @@
 
 - 数据源：https://archive.ics.uci.edu/dataset/502/online+retail+ii （结果 JSON 内记录 SHA-256 校验和）
 - 从真实订单构造竞争窗口：同一天、同一 SKU 的多笔真实订单作为并发任务，库存容量 = 窗口内订单总需求。`main` 比较默认通道、Reducer、2PL、整轮重跑和局部修补五组；`ablation` 额外提供 `repair_only`、`merge_plus_rerun` 和 `merge_only`，形成合并器 × 恢复策略的正交消融。
-- 默认规模为 20 窗口 × N∈{2,4,8} × 5 方案 = 300 次图执行。所有组的初始分配均由模型生成，提示包含相同目录、订单、当前库存和业务约束；不得用本地规则替代初始模型决策。原生 Reducer 只做归约和约束校验，候选非法时整窗拒绝并恢复初始库存，不做局部修补。
+- 默认规模为 20 窗口 × N∈{2,4,8} × 5 方案 = 300 次图执行。每个窗口和并发度先并发调用一次真实模型，形成共享初始提案，随后各并发方案重放同一批提案，保证初始工具信息、库存和模型答案一致；初始模型成本仍按固定成本计入各组，只有恢复阶段追加真实模型调用。各组单次模型输出上限统一为 8000 Token，避免把短上限造成的截断误判为协议失败。原生 Reducer 只做归约和约束校验，候选非法时整窗拒绝并恢复初始库存，不做局部修补。
 - 随机化使用固定种子：先按最大 N 筛选合格总体，再以 `seed=42` 无放回随机抽取同一组窗口供所有规模和方案使用；每个窗口内用 `seed+1` 的独立随机序列打乱方案执行顺序。结果记录 `seed`、`sampled_windows`、方案列表和逐条原始结果，保证可复现并降低固定前 20 窗口及固定执行顺序的选择偏差。
 
 ### 场景③：协同代码冲突修复（GitGoodBench Lite 公开数据集）
@@ -54,8 +54,9 @@
 | 图执行错误 | 原生图以异常结束的试验数 `graph_errors`；没有最终状态时原始 `violations=null`，不与状态违例混算 |
 | Makespan P50/P95 | 一次试验从启动到全部分支结束的总耗时中位数 / 95 分位 |
 | 吞吐 | 履约任务数 / 总耗时（agents/s 或 orders/s） |
-| 冲突 / 合并 / 重试 | 版本或约束冲突次数；零 Token 自动合并次数；naive_occ 整轮重跑次数 |
-| 恢复耗时 | 进入修补到提交成功的耗时（recovery.duration_ms） |
+| 冲突 / 合并 / 恢复 | 分别记录版本或约束冲突、零 Token 自动合并 `merged`、实际局部修补轮次 `repair_attempts` 和串行兜底次数 `serial_fallbacks` |
+| 恢复耗时 | 进入恢复到生成最终恢复记录的耗时 `recovery.duration_ms`；成功与失败恢复均保留并注明样本范围 |
+| 多重比较 | 每个并发规模分组内对全部假设使用 Holm 校正，保留原始 `p_value`，以 `p_adjusted < 0.05` 判断显著性 |
 | Token 与缓存 | 修补消耗的输入/输出 Token；`cached_tokens` 为前缀缓存命中 |
 | AST 一致率 | 修复结果的语法树与人类历史合并提交一致的比例 |
 | 发布一致性 | `DeliveryWorker` 发布到工作区的版本 == 协调器批准的版本 |

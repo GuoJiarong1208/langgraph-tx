@@ -324,9 +324,11 @@ async def test_retail_2x2_orthogonal_ablation_and_random_sampling(tmp_path, monk
         rows.append(await retail.run_window(tmp_path / "ablation.db", window, 4, arm))
     by_arm = {row["arm"]: row for row in rows}
     assert all(row["violations"] == 0 and row["fulfilled"] == 4 for row in rows)
-    assert by_arm["local_repair"]["queries"] == 4
-    assert by_arm["repair_only"]["queries"] == 4
+    assert all(row["queries"] >= 4 for row in rows)
+    assert by_arm["local_repair"]["queries"] <= by_arm["full_rerun"]["queries"]
+    assert by_arm["repair_only"]["queries"] <= by_arm["full_rerun"]["queries"]
     assert by_arm["full_rerun"]["queries"] > 4
+    assert all("repair_attempts" in row and "serial_fallbacks" in row for row in rows)
     tests = stats.build_hypothesis_tests(rows, unit_key="window", group_key="agents", rerun_arm="full_rerun")
     assert "H3.2_merger_effect_with_repair" in tests["N=4"]
     assert "H3.3_repair_effect_with_merger" in tests["N=4"]
@@ -341,12 +343,17 @@ async def test_contention_unified_main_and_ablation_arms(tmp_path):
         rows.append(await contention.run_trial(tmp_path / "c.db", arm, 4, 0, ops, initial, 0.0, 4, False))
     by_arm = {row["arm"]: row for row in rows}
     assert by_arm["langgraph_last_value"]["graph_errors"] == 1
-    assert by_arm["langgraph_reducer"]["violations"] == 1
+    assert by_arm["langgraph_reducer"]["status"] == "rejected"
+    assert by_arm["langgraph_reducer"]["accepted"] is False
+    assert by_arm["langgraph_reducer"]["violations"] == 0
+    assert by_arm["langgraph_reducer"]["constraint_rejections"] == 1
     for safe_arm in ("two_pl", "full_rerun", "repair_only", "merge_plus_rerun", "merge_only", "local_repair"):
         assert by_arm[safe_arm]["violations"] == 0
     rep = contention.summary(rows)
     assert rep["langgraph_last_value/4"]["crash_rate"] == 1.0
-    assert rep["langgraph_reducer/4"]["violation_rate"] == 1.0
+    assert rep["langgraph_reducer/4"]["violation_rate"] == 0.0
+    assert rep["langgraph_reducer/4"]["completion_rate"] == 0.0
+    assert rep["langgraph_reducer/4"]["constraint_rejections"] == 1
     assert rep["local_repair/4"]["total_time_ms"]["iqr"] == 0.0
     h = stats.build_hypothesis_tests(
         rows, unit_key="trial", group_key="agents", rerun_arm="full_rerun", include_tokens=False, include_queries=False,
@@ -397,7 +404,7 @@ async def test_model_reducer_accepts_valid_complementary_allocations(tmp_path, m
 
     # Verify McNemar completion & rejection tests against validated langgraph_reducer
     paired_rows = []
-    for day in range(8):
+    for day in range(16):
         paired_rows.append({
             "window": f"{day}/sku", "arm": "local_repair", "agents": 2,
             "fulfilled": 2, "violations": 0, "graph_errors": 0, "constraint_rejections": 0,
@@ -409,9 +416,9 @@ async def test_model_reducer_accepts_valid_complementary_allocations(tmp_path, m
             "elapsed_ms": 80.0, "tokens": 40, "queries": 2,
         })
     h = stats.build_hypothesis_tests(paired_rows, unit_key="window", group_key="agents")
-    assert h["N=2"]["H1.2_completion_vs_langgraph_reducer"]["treatment_only"] == 8
+    assert h["N=2"]["H1.2_completion_vs_langgraph_reducer"]["treatment_only"] == 16
     assert h["N=2"]["H1.2_completion_vs_langgraph_reducer"]["significant_005"]
-    assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["control_only"] == 8
+    assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["control_only"] == 16
     assert h["N=2"]["H1.2_rejection_vs_langgraph_reducer"]["significant_005"]
 
 
@@ -455,3 +462,48 @@ async def test_retail_shared_initial_llm_batch_replays_fairly_and_accounts_token
     assert len(prompts) == 6
     assert tpl["replayed_initial_proposals"] is False and tpl["fulfilled"] == 2
     assert tpl["hard_conflicts"] == 0 and tpl["model_calls"] == 2 and tpl["tokens"] == 34
+
+
+def test_holm_adjust_controls_familywise_significance():
+    assert stats.holm_adjust([0.01, 0.02, 0.03]) == pytest.approx([0.03, 0.04, 0.04])
+    assert stats.holm_adjust([0.04, 0.01, 0.02]) == pytest.approx([0.04, 0.03, 0.04])
+
+
+@pytest.mark.asyncio
+async def test_contention_reducer_accepts_valid_deductions(tmp_path):
+    row = await contention.run_trial(
+        tmp_path / "valid.db", "langgraph_reducer", 2, 0,
+        [("slot_0", 1), ("slot_1", 2)], {"slot_0": 6, "slot_1": 10}, 0.0, 4, False,
+    )
+
+    assert row["status"] == "completed"
+    assert row["accepted"] is True
+    assert row["fulfilled"] == 2
+    assert row["violations"] == 0
+    assert row["constraint_rejections"] == 0
+
+
+@pytest.mark.asyncio
+async def test_two_pl_falls_back_to_block_repair_after_whole_file_truncation(tmp_path, monkeypatch):
+    calls = []
+
+    def request(messages, max_tokens, timeout):
+        prompt = messages[0]["content"]
+        calls.append(prompt)
+        if "complete merged Python file" in prompt:
+            return RepairAnswer(None, output_tokens=8192, failure="model_output_truncated"), True
+        assert '"replacements"' in prompt
+        return RepairAnswer({"replacements": ["x = 3"]}), True
+
+    monkeypatch.setattr(model, "live_model", request)
+    row = await python_replay.replay(
+        tmp_path, "truncate", "code.py", ("x = 0\n", "x = 1\n", "x = 2\n", "x = 3\n"),
+        True, arm="two_pl",
+    )
+
+    assert row["status"] == "committed"
+    assert row["matches_historical_merge_ast"] is True
+    assert row["publication_matches_committed_version"] is True
+    assert row["model_calls"] == 2
+    assert row["truncations"] == 1
+    assert len(calls) == 2

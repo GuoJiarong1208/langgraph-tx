@@ -45,7 +45,7 @@ _XML = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _SOURCE = "https://archive.ics.uci.edu/dataset/502/online+retail+ii"
 _ORDER_TIMEOUT = 60
 _MAX_MODEL_REQUESTS = 4
-_MAX_OUTPUT_TOKENS = 120
+_MAX_OUTPUT_TOKENS = 8000
 _NATIVE_ARMS = ("langgraph_last_value", "langgraph_reducer")
 
 MAIN_ARMS = (
@@ -389,6 +389,7 @@ async def run_langgraph_window(
         "initial_wall_ms": initial_wall_ms,
         "replayed_initial_proposals": initial_batch is not None,
         "elapsed_ms": initial_wall_ms + elapsed, "queries": queries, "hard_conflicts": 0, "merged": 0,
+        "repair_attempts": 0, "serial_fallbacks": 0,
         "recovery_ms": [],
         **aggregate_model_reports(budgets, initial_batch),
         "recovery_failures": order_failures,
@@ -575,6 +576,8 @@ async def run_window(
     conflicts = len(recoveries) if arm != "merge_only" else sum(
         1 for entry in merge_results if entry["status"] == "conflict"
     )
+    repair_attempts = sum(run["attempts"] for run in recoveries)
+    serial_fallbacks = sum(run["fallback"] for run in recoveries)
     recovery_failures = {
         **order_failures,
         **{
@@ -594,6 +597,7 @@ async def run_window(
         "initial_wall_ms": initial_wall_ms,
         "replayed_initial_proposals": use_batch is not None,
         "elapsed_ms": initial_wall_ms + elapsed, "queries": queries, "hard_conflicts": conflicts, "merged": merged,
+        "repair_attempts": repair_attempts, "serial_fallbacks": serial_fallbacks,
         "recovery_ms": [run["duration_ms"] for run in recoveries],
         **aggregate_model_reports(budgets, use_batch),
         "recovery_failures": recovery_failures,
@@ -630,6 +634,8 @@ def summary(results: list[dict]) -> dict:
             "violation_rate": violations / violation_checks if violation_checks else None,
             "hard_conflicts": hard_conflicts,
             "merged": merged,
+            "repair_attempts": sum(row.get("repair_attempts", 0) for row in rows),
+            "serial_fallbacks": sum(row.get("serial_fallbacks", 0) for row in rows),
             "auto_merge_ratio": merged / total_conflicts if total_conflicts else None,
             "total_time_ms": descriptive_stats(times),
             "repair_time_ms": descriptive_stats(recovery),

@@ -1,0 +1,769 @@
+{
+  "source": "https://archive.ics.uci.edu/dataset/502/online+retail+ii",
+  "sha256": "572e36277c2390fbfde10664750731e0a86f55e33470d91919085f0408e67bfb",
+  "rows_requested": 100000,
+  "seed": 42,
+  "suite": "main",
+  "initial_proposal_mode": "shared_live_llm_replay",
+  "langgraph_version": "1.2.22",
+  "langgraph_graph_module": "C:\\Users\\33849\\cuikeyu\\AgentOS\\.venv\\Lib\\site-packages\\langgraph\\graph\\__init__.py",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "arms": [
+    "langgraph_last_value",
+    "langgraph_reducer",
+    "two_pl",
+    "full_rerun",
+    "local_repair"
+  ],
+  "agents": [
+    2
+  ],
+  "sampled_windows": [
+    "40154/DOT",
+    "40149/21431"
+  ],
+  "results": [
+    {
+      "window": "40154/DOT",
+      "arm": "langgraph_reducer",
+      "agents": 2,
+      "invoices": [
+        "490741",
+        "490745"
+      ],
+      "fulfilled": 0,
+      "fulfilled_orders": [],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "status": "rejected",
+      "accepted": false,
+      "graph_errors": 0,
+      "constraint_rejections": 1,
+      "error_type": null,
+      "error": null,
+      "initial_wall_ms": 1616.1034000106156,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 1631.1858000117354,
+      "queries": 2,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "recovery_ms": [],
+      "model_calls": 2,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 437,
+      "cached_tokens": 0,
+      "input_tokens": 302,
+      "output_tokens": 135,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40154/DOT",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "490741",
+        "490745"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "490741",
+        "490745"
+      ],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 0,
+        "backup": 0
+      },
+      "status": "completed",
+      "graph_errors": 0,
+      "error_type": null,
+      "error": null,
+      "constraint_rejections": 0,
+      "initial_wall_ms": 1616.1034000106156,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 3125.1088000135496,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "repair_attempts": 1,
+      "serial_fallbacks": 0,
+      "recovery_ms": [
+        1432.0482999901287
+      ],
+      "model_calls": 3,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 713,
+      "cached_tokens": 0,
+      "input_tokens": 484,
+      "output_tokens": 229,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40154/DOT",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "490741",
+        "490745"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "490741",
+        "490745"
+      ],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 0,
+        "backup": 0
+      },
+      "status": "completed",
+      "graph_errors": 0,
+      "error_type": null,
+      "error": null,
+      "constraint_rejections": 0,
+      "initial_wall_ms": 1616.1034000106156,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 3309.047400020063,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "repair_attempts": 1,
+      "serial_fallbacks": 0,
+      "recovery_ms": [
+        1615.893899986986
+      ],
+      "model_calls": 3,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 683,
+      "cached_tokens": 128,
+      "input_tokens": 453,
+      "output_tokens": 230,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40154/DOT",
+      "arm": "two_pl",
+      "agents": 2,
+      "invoices": [
+        "490741",
+        "490745"
+      ],
+      "fulfilled": 0,
+      "fulfilled_orders": [],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "status": "completed",
+      "graph_errors": 0,
+      "error_type": null,
+      "error": null,
+      "constraint_rejections": 0,
+      "initial_wall_ms": 0.0,
+      "replayed_initial_proposals": false,
+      "elapsed_ms": 3534.73940002732,
+      "queries": 2,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "recovery_ms": [],
+      "model_calls": 2,
+      "model_usage_unknown": 0,
+      "truncations": 2,
+      "tokens": 542,
+      "cached_tokens": 256,
+      "input_tokens": 302,
+      "output_tokens": 240,
+      "recovery_failures": {
+        "490741": "model_output_truncated",
+        "490745": "model_output_truncated"
+      }
+    },
+    {
+      "window": "40154/DOT",
+      "arm": "langgraph_last_value",
+      "agents": 2,
+      "invoices": [
+        "490741",
+        "490745"
+      ],
+      "fulfilled": 0,
+      "fulfilled_orders": [],
+      "violations": null,
+      "initial_stock": {
+        "primary": 1,
+        "backup": 1
+      },
+      "final_stock": null,
+      "status": "error",
+      "accepted": false,
+      "graph_errors": 1,
+      "constraint_rejections": 0,
+      "error_type": "InvalidUpdateError",
+      "error": "At key 'primary': Can receive only one value per step. Use an Annotated key to handle multiple values.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/INVALID_CONCURRENT_GRAPH_UPDATE",
+      "initial_wall_ms": 1616.1034000106156,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 1758.9358999975957,
+      "queries": 2,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "recovery_ms": [],
+      "model_calls": 2,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 437,
+      "cached_tokens": 0,
+      "input_tokens": 302,
+      "output_tokens": 135,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40149/21431",
+      "arm": "langgraph_reducer",
+      "agents": 2,
+      "invoices": [
+        "489764",
+        "489805"
+      ],
+      "fulfilled": 0,
+      "fulfilled_orders": [],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 8,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 8,
+        "backup": 1
+      },
+      "status": "rejected",
+      "accepted": false,
+      "graph_errors": 0,
+      "constraint_rejections": 1,
+      "error_type": null,
+      "error": null,
+      "initial_wall_ms": 1635.7115000137128,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 1642.118500021752,
+      "queries": 2,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "recovery_ms": [],
+      "model_calls": 2,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 502,
+      "cached_tokens": 0,
+      "input_tokens": 318,
+      "output_tokens": 184,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40149/21431",
+      "arm": "langgraph_last_value",
+      "agents": 2,
+      "invoices": [
+        "489764",
+        "489805"
+      ],
+      "fulfilled": 0,
+      "fulfilled_orders": [],
+      "violations": null,
+      "initial_stock": {
+        "primary": 8,
+        "backup": 1
+      },
+      "final_stock": null,
+      "status": "error",
+      "accepted": false,
+      "graph_errors": 1,
+      "constraint_rejections": 0,
+      "error_type": "InvalidUpdateError",
+      "error": "At key 'primary': Can receive only one value per step. Use an Annotated key to handle multiple values.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langgraph/errors/INVALID_CONCURRENT_GRAPH_UPDATE",
+      "initial_wall_ms": 1635.7115000137128,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 1638.6209999909624,
+      "queries": 2,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "recovery_ms": [],
+      "model_calls": 2,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 502,
+      "cached_tokens": 0,
+      "input_tokens": 318,
+      "output_tokens": 184,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40149/21431",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489764",
+        "489805"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489764",
+        "489805"
+      ],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 8,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 0,
+        "backup": 0
+      },
+      "status": "completed",
+      "graph_errors": 0,
+      "error_type": null,
+      "error": null,
+      "constraint_rejections": 0,
+      "initial_wall_ms": 1635.7115000137128,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 3630.6870999978855,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "repair_attempts": 1,
+      "serial_fallbacks": 0,
+      "recovery_ms": [
+        1930.2966999821365
+      ],
+      "model_calls": 3,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 790,
+      "cached_tokens": 0,
+      "input_tokens": 508,
+      "output_tokens": 282,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40149/21431",
+      "arm": "two_pl",
+      "agents": 2,
+      "invoices": [
+        "489764",
+        "489805"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489764",
+        "489805"
+      ],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 8,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 0,
+        "backup": 0
+      },
+      "status": "completed",
+      "graph_errors": 0,
+      "error_type": null,
+      "error": null,
+      "constraint_rejections": 0,
+      "initial_wall_ms": 0.0,
+      "replayed_initial_proposals": false,
+      "elapsed_ms": 3106.871099967975,
+      "queries": 2,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "recovery_ms": [],
+      "model_calls": 2,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 519,
+      "cached_tokens": 128,
+      "input_tokens": 318,
+      "output_tokens": 201,
+      "recovery_failures": {}
+    },
+    {
+      "window": "40149/21431",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489764",
+        "489805"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489764",
+        "489805"
+      ],
+      "violations": 0,
+      "initial_stock": {
+        "primary": 8,
+        "backup": 1
+      },
+      "final_stock": {
+        "primary": 0,
+        "backup": 0
+      },
+      "status": "completed",
+      "graph_errors": 0,
+      "error_type": null,
+      "error": null,
+      "constraint_rejections": 0,
+      "initial_wall_ms": 1635.7115000137128,
+      "replayed_initial_proposals": true,
+      "elapsed_ms": 3110.2537999977358,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "repair_attempts": 1,
+      "serial_fallbacks": 0,
+      "recovery_ms": [
+        1404.0619000443257
+      ],
+      "model_calls": 3,
+      "model_usage_unknown": 0,
+      "truncations": 0,
+      "tokens": 724,
+      "cached_tokens": 0,
+      "input_tokens": 477,
+      "output_tokens": 247,
+      "recovery_failures": {}
+    }
+  ],
+  "summary": {
+    "full_rerun/2": {
+      "windows": 2,
+      "orders": 4,
+      "offered": 4,
+      "completion_rate": 1.0,
+      "graph_errors": 0,
+      "crash_rate": 0.0,
+      "constraint_rejections": 0,
+      "violations": 0,
+      "violation_checks": 2,
+      "violation_rate": 0.0,
+      "hard_conflicts": 2,
+      "merged": 0,
+      "repair_attempts": 2,
+      "serial_fallbacks": 0,
+      "auto_merge_ratio": 0.0,
+      "total_time_ms": {
+        "n": 2,
+        "mean": 3209.6506000088993,
+        "sd": 140.56830263227374,
+        "median": 3209.6506000088993,
+        "q1": 3159.9522000033176,
+        "q3": 3259.349000014481,
+        "iqr": 99.39680001116358,
+        "p95": 3299.1077200189466
+      },
+      "repair_time_ms": {
+        "n": 2,
+        "mean": 1509.977900015656,
+        "sd": 149.78784363176348,
+        "median": 1509.977900015656,
+        "q1": 1457.0199000299908,
+        "q3": 1562.935900001321,
+        "iqr": 105.91599997133017,
+        "p95": 1605.302299989853
+      },
+      "orders_per_second": 0.6231207845472198,
+      "queries": 6,
+      "input_tokens": 930,
+      "output_tokens": 477,
+      "tokens": 1407,
+      "cached_tokens": 128,
+      "model_calls": 6,
+      "model_usage_unknown": 0,
+      "truncations": 0
+    },
+    "langgraph_last_value/2": {
+      "windows": 2,
+      "orders": 0,
+      "offered": 4,
+      "completion_rate": 0.0,
+      "graph_errors": 2,
+      "crash_rate": 1.0,
+      "constraint_rejections": 0,
+      "violations": 0,
+      "violation_checks": 0,
+      "violation_rate": null,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "auto_merge_ratio": null,
+      "total_time_ms": {
+        "n": 2,
+        "mean": 1698.778449994279,
+        "sd": 85.07548167247177,
+        "median": 1698.778449994279,
+        "q1": 1668.6997249926208,
+        "q3": 1728.8571749959374,
+        "iqr": 60.157450003316626,
+        "p95": 1752.920154997264
+      },
+      "repair_time_ms": null,
+      "orders_per_second": 0.0,
+      "queries": 4,
+      "input_tokens": 620,
+      "output_tokens": 319,
+      "tokens": 939,
+      "cached_tokens": 0,
+      "model_calls": 4,
+      "model_usage_unknown": 0,
+      "truncations": 0
+    },
+    "langgraph_reducer/2": {
+      "windows": 2,
+      "orders": 0,
+      "offered": 4,
+      "completion_rate": 0.0,
+      "graph_errors": 0,
+      "crash_rate": 0.0,
+      "constraint_rejections": 2,
+      "violations": 0,
+      "violation_checks": 2,
+      "violation_rate": 0.0,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "auto_merge_ratio": null,
+      "total_time_ms": {
+        "n": 2,
+        "mean": 1636.6521500167437,
+        "sd": 7.730586313760946,
+        "median": 1636.6521500167437,
+        "q1": 1633.9189750142395,
+        "q3": 1639.3853250192478,
+        "iqr": 5.46635000500828,
+        "p95": 1641.5718650212511
+      },
+      "repair_time_ms": null,
+      "orders_per_second": 0.0,
+      "queries": 4,
+      "input_tokens": 620,
+      "output_tokens": 319,
+      "tokens": 939,
+      "cached_tokens": 0,
+      "model_calls": 4,
+      "model_usage_unknown": 0,
+      "truncations": 0
+    },
+    "local_repair/2": {
+      "windows": 2,
+      "orders": 4,
+      "offered": 4,
+      "completion_rate": 1.0,
+      "graph_errors": 0,
+      "crash_rate": 0.0,
+      "constraint_rejections": 0,
+      "violations": 0,
+      "violation_checks": 2,
+      "violation_rate": 0.0,
+      "hard_conflicts": 2,
+      "merged": 0,
+      "repair_attempts": 2,
+      "serial_fallbacks": 0,
+      "auto_merge_ratio": 0.0,
+      "total_time_ms": {
+        "n": 2,
+        "mean": 3377.8979500057176,
+        "sd": 357.4978443396905,
+        "median": 3377.8979500057176,
+        "q1": 3251.5033750096336,
+        "q3": 3504.2925250018016,
+        "iqr": 252.78914999216795,
+        "p95": 3605.4081849986687
+      },
+      "repair_time_ms": {
+        "n": 2,
+        "mean": 1681.1724999861326,
+        "sd": 352.31482234969604,
+        "median": 1681.1724999861326,
+        "q1": 1556.6103999881307,
+        "q3": 1805.7345999841345,
+        "iqr": 249.12419999600388,
+        "p95": 1905.384279982536
+      },
+      "orders_per_second": 0.5920841983981827,
+      "queries": 4,
+      "input_tokens": 992,
+      "output_tokens": 511,
+      "tokens": 1503,
+      "cached_tokens": 0,
+      "model_calls": 6,
+      "model_usage_unknown": 0,
+      "truncations": 0
+    },
+    "two_pl/2": {
+      "windows": 2,
+      "orders": 2,
+      "offered": 4,
+      "completion_rate": 0.5,
+      "graph_errors": 0,
+      "crash_rate": 0.0,
+      "constraint_rejections": 0,
+      "violations": 0,
+      "violation_checks": 2,
+      "violation_rate": 0.0,
+      "hard_conflicts": 0,
+      "merged": 0,
+      "repair_attempts": 0,
+      "serial_fallbacks": 0,
+      "auto_merge_ratio": null,
+      "total_time_ms": {
+        "n": 2,
+        "mean": 3320.8052499976475,
+        "sd": 302.54857642672306,
+        "median": 3320.8052499976475,
+        "q1": 3213.8381749828113,
+        "q3": 3427.7723250124836,
+        "iqr": 213.9341500296723,
+        "p95": 3513.3459850243526
+      },
+      "repair_time_ms": null,
+      "orders_per_second": 0.3011317812150256,
+      "queries": 4,
+      "input_tokens": 620,
+      "output_tokens": 441,
+      "tokens": 1061,
+      "cached_tokens": 384,
+      "model_calls": 4,
+      "model_usage_unknown": 0,
+      "truncations": 2
+    }
+  },
+  "hypothesis_tests": {
+    "N=2": {
+      "H1.1_crash_vs_langgraph_last_value": {
+        "test": "mcnemar_exact",
+        "n_pairs": 2,
+        "treatment_only": 0,
+        "control_only": 2,
+        "p_value": 0.5,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H1.2_violation_vs_langgraph_reducer": {
+        "test": "mcnemar_exact",
+        "n_pairs": 2,
+        "treatment_only": 0,
+        "control_only": 0,
+        "p_value": 1.0,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H1.2_completion_vs_langgraph_reducer": {
+        "test": "mcnemar_exact",
+        "n_pairs": 2,
+        "treatment_only": 2,
+        "control_only": 0,
+        "p_value": 0.5,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H1.2_rejection_vs_langgraph_reducer": {
+        "test": "mcnemar_exact",
+        "n_pairs": 2,
+        "treatment_only": 0,
+        "control_only": 2,
+        "p_value": 0.5,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H2.1_total_time_vs_two_pl": {
+        "test": "wilcoxon_signed_rank",
+        "n_pairs": 2,
+        "n_nonzero": 2,
+        "median_diff": 57.092700008070096,
+        "iqr_diff": 466.72330002184026,
+        "w_plus": 2.0,
+        "w_minus": 1.0,
+        "p_value": 1.0,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H3.1_total_time_vs_full_rerun": {
+        "test": "wilcoxon_signed_rank",
+        "n_pairs": 2,
+        "n_nonzero": 2,
+        "median_diff": 168.24734999681823,
+        "iqr_diff": 352.1859500033315,
+        "w_plus": 2.0,
+        "w_minus": 1.0,
+        "p_value": 1.0,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H3.1_tokens_vs_full_rerun": {
+        "test": "wilcoxon_signed_rank",
+        "n_pairs": 2,
+        "n_nonzero": 2,
+        "median_diff": 48.0,
+        "iqr_diff": 18.0,
+        "w_plus": 3.0,
+        "w_minus": 0,
+        "p_value": 0.5,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "H3.1_queries_vs_full_rerun": {
+        "test": "wilcoxon_signed_rank",
+        "n_pairs": 2,
+        "n_nonzero": 2,
+        "median_diff": -1.0,
+        "iqr_diff": 0.0,
+        "w_plus": 0,
+        "w_minus": 3.0,
+        "p_value": 0.5,
+        "significant_005": false,
+        "p_adjusted": 1.0
+      },
+      "_multiple_comparison": {
+        "method": "holm",
+        "family": "all hypotheses within group",
+        "m": 8
+      }
+    }
+  }
+}

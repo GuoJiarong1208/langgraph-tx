@@ -1,0 +1,993 @@
+{
+  "source": "https://archive.ics.uci.edu/dataset/502/online+retail+ii",
+  "sha256": "572e36277c2390fbfde10664750731e0a86f55e33470d91919085f0408e67bfb",
+  "rows_requested": 100000,
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "synthetic_tool_delay_seconds": 0.005,
+  "results": [
+    {
+      "window": "40148/10125",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489597",
+        "489654"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489597",
+        "489654"
+      ],
+      "violations": 0,
+      "elapsed_ms": 8083.944899961352,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7972.021599998698
+      ],
+      "tokens": 678,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/10125",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489597",
+        "489654"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489597",
+        "489654"
+      ],
+      "violations": 0,
+      "elapsed_ms": 21557.044000015594,
+      "queries": 5,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        21430.680399993435
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/10135",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489522",
+        "489556"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489522",
+        "489556"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7847.811699961312,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7721.451299963519
+      ],
+      "tokens": 669,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/10135",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489522",
+        "489556"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489522",
+        "489556"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1647.1620999509469,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1530.0310999737121
+      ],
+      "tokens": 218,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15034",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489597",
+        "489640"
+      ],
+      "fulfilled": 1,
+      "fulfilled_orders": [
+        "489597"
+      ],
+      "violations": 0,
+      "elapsed_ms": 20916.220999963116,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        20807.26989998948
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15034",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489597",
+        "489640"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489597",
+        "489640"
+      ],
+      "violations": 0,
+      "elapsed_ms": 21734.614000015426,
+      "queries": 5,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        21635.156099975575
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15036",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489639",
+        "489661"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489639",
+        "489661"
+      ],
+      "violations": 0,
+      "elapsed_ms": 3860.6442000018433,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        3756.748499989044
+      ],
+      "tokens": 438,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15036",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489639",
+        "489661"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489639",
+        "489661"
+      ],
+      "violations": 0,
+      "elapsed_ms": 4237.000899971463,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        4133.243299962487
+      ],
+      "tokens": 458,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15044D",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489597",
+        "489661"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489597",
+        "489661"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1655.259599967394,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1552.1770000341348
+      ],
+      "tokens": 210,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15044D",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489597",
+        "489661"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489597",
+        "489661"
+      ],
+      "violations": 0,
+      "elapsed_ms": 12212.79089996824,
+      "queries": 4,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        12084.903399983887
+      ],
+      "tokens": 906,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15056BL",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489526",
+        "489658"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489526",
+        "489658"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7533.725199988112,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7414.619599992875
+      ],
+      "tokens": 672,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15056BL",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489526",
+        "489658"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489526",
+        "489658"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7618.287599994801,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7456.688500009477
+      ],
+      "tokens": 670,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15056N",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489526",
+        "489644"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489526",
+        "489644"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1651.9438000395894,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1476.9787000259385
+      ],
+      "tokens": 227,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/15056N",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489526",
+        "489644"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489526",
+        "489644"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1787.255700037349,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1613.1105999811552
+      ],
+      "tokens": 223,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16169C",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489557",
+        "489574"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489557",
+        "489574"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1625.9224999812432,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1526.5429000137374
+      ],
+      "tokens": 201,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16169C",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489557",
+        "489574"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489557",
+        "489574"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1595.4248999478295,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1492.7245000144467
+      ],
+      "tokens": 218,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16169D",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489557",
+        "489561"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489557",
+        "489561"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1884.5251000020653,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1782.236600003671
+      ],
+      "tokens": 213,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16169D",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489557",
+        "489561"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489557",
+        "489561"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1686.5204999921843,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1586.041100032162
+      ],
+      "tokens": 203,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16207A",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489517",
+        "489529"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489517",
+        "489529"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1830.6276999646798,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1743.8481000135653
+      ],
+      "tokens": 204,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16207A",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489517",
+        "489529"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489517",
+        "489529"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1857.5790000031702,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1737.9207000485621
+      ],
+      "tokens": 205,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16235",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489532",
+        "489597"
+      ],
+      "fulfilled": 1,
+      "fulfilled_orders": [
+        "489532"
+      ],
+      "violations": 0,
+      "elapsed_ms": 40534.098399977665,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        40444.007899961434
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16235",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489532",
+        "489597"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489532",
+        "489597"
+      ],
+      "violations": 0,
+      "elapsed_ms": 21595.38029995747,
+      "queries": 5,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        21475.966300000437
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16237",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489539",
+        "489571"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489539",
+        "489571"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7686.743099999148,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7578.531000006478
+      ],
+      "tokens": 693,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/16237",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489539",
+        "489571"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489539",
+        "489571"
+      ],
+      "violations": 0,
+      "elapsed_ms": 4163.822499976959,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        3909.685200022068
+      ],
+      "tokens": 448,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17164D",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489536",
+        "489560"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489536",
+        "489560"
+      ],
+      "violations": 0,
+      "elapsed_ms": 4042.839199944865,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        3914.026800019201
+      ],
+      "tokens": 445,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17164D",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489536",
+        "489560"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489536",
+        "489560"
+      ],
+      "violations": 0,
+      "elapsed_ms": 4672.590900037903,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        4585.033899988048
+      ],
+      "tokens": 463,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17165B",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489560",
+        "489640"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489560",
+        "489640"
+      ],
+      "violations": 0,
+      "elapsed_ms": 2107.8724999679253,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1988.339800038375
+      ],
+      "tokens": 226,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17165B",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489560",
+        "489640"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489560",
+        "489640"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1621.2557000108063,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1503.609300008975
+      ],
+      "tokens": 209,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17165D",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489560",
+        "489640"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489560",
+        "489640"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1557.984100014437,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1468.9778000465594
+      ],
+      "tokens": 219,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17165D",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489560",
+        "489640"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489560",
+        "489640"
+      ],
+      "violations": 0,
+      "elapsed_ms": 4288.774300017394,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        4199.812499980908
+      ],
+      "tokens": 458,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17181",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489607",
+        "489615"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489607",
+        "489615"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7683.579500007909,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7573.629799997434
+      ],
+      "tokens": 672,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/17181",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489607",
+        "489615"
+      ],
+      "fulfilled": 1,
+      "fulfilled_orders": [
+        "489607"
+      ],
+      "violations": 0,
+      "elapsed_ms": 22491.97329999879,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        22385.198200005107
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/18096c",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489601",
+        "489607"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489601",
+        "489607"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1711.5099999937229,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1592.3581999959424
+      ],
+      "tokens": 225,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/18096c",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489601",
+        "489607"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489601",
+        "489607"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7653.3626999589615,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7526.804200024344
+      ],
+      "tokens": 688,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/18097C",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489445",
+        "489573"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489445",
+        "489573"
+      ],
+      "violations": 0,
+      "elapsed_ms": 1695.739799994044,
+      "queries": 3,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        1592.8782999981195
+      ],
+      "tokens": 216,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/18097C",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489445",
+        "489573"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489445",
+        "489573"
+      ],
+      "violations": 0,
+      "elapsed_ms": 7720.94329999527,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        7601.670000003651
+      ],
+      "tokens": 653,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/18098c",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489602",
+        "489607"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489602",
+        "489607"
+      ],
+      "violations": 0,
+      "elapsed_ms": 8630.210099974647,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        8531.393800047226
+      ],
+      "tokens": 678,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/18098c",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489602",
+        "489607"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489602",
+        "489607"
+      ],
+      "violations": 0,
+      "elapsed_ms": 12995.282699994277,
+      "queries": 4,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        12887.236200040206
+      ],
+      "tokens": 908,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/20615",
+      "arm": "full_rerun",
+      "agents": 2,
+      "invoices": [
+        "489600",
+        "489601"
+      ],
+      "fulfilled": 2,
+      "fulfilled_orders": [
+        "489600",
+        "489601"
+      ],
+      "violations": 0,
+      "elapsed_ms": 22275.28549998533,
+      "queries": 5,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        22156.60539997043
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    },
+    {
+      "window": "40148/20615",
+      "arm": "local_repair",
+      "agents": 2,
+      "invoices": [
+        "489600",
+        "489601"
+      ],
+      "fulfilled": 1,
+      "fulfilled_orders": [
+        "489600"
+      ],
+      "violations": 0,
+      "elapsed_ms": 22275.746100000106,
+      "queries": 2,
+      "hard_conflicts": 1,
+      "merged": 0,
+      "recovery_ms": [
+        22186.834599997383
+      ],
+      "tokens": 1386,
+      "cached_tokens": 0
+    }
+  ],
+  "summary": {
+    "full_rerun/2": {
+      "windows": 20,
+      "orders": 40,
+      "offered": 40,
+      "violations": 0,
+      "merged": 0,
+      "orders_per_second": 0.2294478305206869,
+      "p95_ms": 21734.614000015426,
+      "median_recovery_ms": 7470.7119000086095,
+      "queries": 70,
+      "tokens": 13384,
+      "cached_tokens": 0
+    },
+    "local_repair/2": {
+      "windows": 20,
+      "orders": 36,
+      "offered": 40,
+      "violations": 0,
+      "merged": 0,
+      "orders_per_second": 0.21700115880347268,
+      "p95_ms": 22491.97329999879,
+      "median_recovery_ms": 3911.8560000206344,
+      "queries": 40,
+      "tokens": 11518,
+      "cached_tokens": 0
+    }
+  }
+}
