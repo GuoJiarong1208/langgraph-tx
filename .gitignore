@@ -1,21 +1,56 @@
+# Python bytecode and extensions
+__pycache__/
+*.py[cod]
+*.so
+
+# Packaging
+build/
+dist/
+wheels/
+.eggs/
+*.egg
+*.egg-info/
+
+# Virtual environments and local dependencies
 .venv/
+venv/
 .uv-cache/
 .local-python/
 .test-deps/
-__pycache__/
-.pytest_cache/
-.ruff_cache/
-*.py[cod]
-*.egg-info/
-build/
-dist/
-.coverage
+
+# Local configuration
 .env
 .env.*
 !.env.example
+
+# Tests, coverage and static analysis
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Runtime logs and SQLite files
+*.log
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 *.sqlite*
-# Public benchmark datasets, cached replay sources, and experiment results are tracked.
+
+# Editors, local tooling and OS files
+.vscode/
 .idea/
+/.github/modernize/
+.DS_Store
+Thumbs.db
+~$*
+
+# Downloaded datasets, replay cache and local benchmark runs
+/data/raw/
+/data/replay-cache/
+/data/runs/

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 474" width="880" height="474">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#334155"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#9B2C2C"/>
+    </marker>
+    <marker id="arr-ochre" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#8A6325"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="880" height="474" fill="#FFFFFF"/>
+
+  <!-- ==================== LAYER 1: LangGraph Graph Layer ==================== -->
+  <rect x="24" y="18" width="832" height="72" rx="2" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+  <text x="40" y="38" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569">LangGraph 编排层（锁外并行）</text>
+
+  <rect x="40" y="48" width="152" height="30" rx="2" fill="#FFFFFF" stroke="#2B4C7E" stroke-width="1.1"/>
+  <text x="116" y="67" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#1E3A5F">并行节点 A</text>
+
+  <rect x="206" y="48" width="152" height="30" rx="2" fill="#FFFFFF" stroke="#2B4C7E" stroke-width="1.1"/>
+  <text x="282" y="67" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#1E3A5F">并行节点 B</text>
+
+  <text x="389" y="68" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#64748B">···</text>
+
+  <rect x="420" y="48" width="152" height="30" rx="2" fill="#FFFFFF" stroke="#2B4C7E" stroke-width="1.1"/>
+  <text x="496" y="67" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#1E3A5F">并行节点 N</text>
+
+  <rect x="632" y="48" width="208" height="30" rx="2" fill="#FFFFFF" stroke="#64748B" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="736" y="67" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#334155">StateGraph · commits 归约</text>
+
+  <!-- Vertical spine 1 -> 2 (exact center x=440) -->
+  <line x1="440" y1="90" x2="440" y2="122" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
+  <text x="450" y="110" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">@concurrent_node 注入上下文</text>
+
+  <!-- ==================== LAYER 2: Node Proxy Layer ==================== -->
+  <rect x="24" y="124" width="832" height="78" rx="2" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+  <text x="40" y="144" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569">节点代理层（快照隔离与副作用暂存）</text>
+
+  <rect x="40" y="154" width="390" height="36" rx="2" fill="#EDF2F8" stroke="#2B4C7E" stroke-width="1.1"/>
+  <text x="235" y="176" text-anchor="middle" font-size="12"><tspan font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-weight="700" fill="#1E3A5F">StateTracker</tspan><tspan font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#334155">　快照与读写集版本</tspan></text>
+
+  <rect x="450" y="154" width="390" height="36" rx="2" fill="#EDF2F8" stroke="#2B4C7E" stroke-width="1.1"/>
+  <text x="645" y="176" text-anchor="middle" font-size="12"><tspan font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-weight="700" fill="#1E3A5F">ToolStagingProxy</tspan><tspan font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#334155">　只读缓存与写入暂存</tspan></text>
+
+  <!-- Vertical spine 2 -> 3 (exact center x=440) -->
+  <line x1="440" y1="202" x2="440" y2="234" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
+  <text x="450" y="222" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">推理结束后提交读写集</text>
+
+  <!-- ==================== LAYER 3: Commit & Recovery Layer ==================== -->
+  <rect x="24" y="236" width="832" height="96" rx="2" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+  <text x="40" y="256" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569">提交协调与局部恢复层（AgentOS 核心）</text>
+
+  <!-- Left column (x=40..572): CommitCoordinator -->
+  <rect x="40" y="264" width="532" height="56" rx="2" fill="#F2F7F4" stroke="#2C5E4F" stroke-width="1.2"/>
+  <text x="52" y="280" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="11" font-weight="700" fill="#1E463A">CommitCoordinator（毫秒级临界区）</text>
+
+  <rect x="52" y="286" width="154" height="26" rx="2" fill="#FFFFFF" stroke="#2C5E4F" stroke-width="0.9"/>
+  <text x="129" y="303" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">版本与键集核对</text>
+
+  <line x1="206" y1="299" x2="224" y2="299" stroke="#2C5E4F" stroke-width="1.1" marker-end="url(#arr)"/>
+
+  <rect x="226" y="286" width="160" height="26" rx="2" fill="#FFFFFF" stroke="#2C5E4F" stroke-width="0.9"/>
+  <text x="306" y="303" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">确定性合并器</text>
+
+  <line x1="386" y1="299" x2="404" y2="299" stroke="#2C5E4F" stroke-width="1.1" marker-end="url(#arr)"/>
+
+  <rect x="406" y="286" width="154" height="26" rx="2" fill="#FFFFFF" stroke="#2C5E4F" stroke-width="0.9"/>
+  <text x="483" y="303" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">业务约束校验</text>
+
+  <!-- Horizontal bidirectional pair between Coordinator & Repairer -->
+  <line x1="572" y1="283" x2="630" y2="283" stroke="#9B2C2C" stroke-width="1.2" marker-end="url(#arr-red)"/>
+  <text x="602" y="278" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="10.5" font-weight="600" fill="#9B2C2C">冲突</text>
+
+  <line x1="632" y1="305" x2="574" y2="305" stroke="#8A6325" stroke-width="1.2" stroke-dasharray="4 2" marker-end="url(#arr-ochre)"/>
+  <text x="602" y="319" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="10.5" font-weight="600" fill="#8A6325">重提</text>
+
+  <!-- Right column (x=632..840): IncrementalRepairer -->
+  <rect x="632" y="264" width="208" height="56" rx="2" fill="#FCF9F4" stroke="#8A6325" stroke-width="1.2"/>
+  <text x="736" y="286" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="12" font-weight="700" fill="#6E4E1B">IncrementalRepairer</text>
+  <text x="736" y="306" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#334155">局部修补 · 独占租约兜底</text>
+
+  <!-- Vertical spine 3 -> 4 (exact center x=440) -->
+  <line x1="440" y1="332" x2="440" y2="364" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
+  <text x="450" y="352" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">单事务原子落盘 / 租约控制</text>
+
+  <!-- ==================== LAYER 4: Storage & Delivery Layer ==================== -->
+  <rect x="24" y="366" width="832" height="92" rx="2" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+  <text x="40" y="386" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569">持久化与外部交付层</text>
+
+  <!-- Left column (x=40..572 — exact alignment with Coordinator!) -->
+  <rect x="40" y="394" width="532" height="52" rx="2" fill="#F3F6FA" stroke="#1E3A5F" stroke-width="1.2"/>
+  <text x="52" y="411" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="11" font-weight="700" fill="#1E3A5F">SQLiteStore (WAL)</text>
+
+  <rect x="52" y="418" width="96" height="22" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.8"/>
+  <text x="100" y="433" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="10.5" fill="#1E3A5F">state</text>
+
+  <rect x="155" y="418" width="96" height="22" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.8"/>
+  <text x="203" y="433" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="10.5" fill="#1E3A5F">receipts</text>
+
+  <rect x="258" y="418" width="96" height="22" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.8"/>
+  <text x="306" y="433" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="10.5" fill="#1E3A5F">records</text>
+
+  <rect x="361" y="418" width="96" height="22" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.8"/>
+  <text x="409" y="433" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="10.5" fill="#1E3A5F">leases</text>
+
+  <rect x="464" y="418" width="96" height="22" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.8"/>
+  <text x="512" y="433" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="10.5" fill="#1E3A5F">outbox</text>
+
+  <!-- Horizontal arrow Store -> DeliveryWorker (aligned with Coordinator <-> Repairer gap!) -->
+  <line x1="572" y1="420" x2="630" y2="420" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
+  <text x="602" y="414" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#334155">出队</text>
+
+  <!-- Right column (x=632..840 — exact alignment with Repairer!) -->
+  <rect x="632" y="394" width="208" height="52" rx="2" fill="#FFFFFF" stroke="#475569" stroke-width="1.2"/>
+  <text x="736" y="416" text-anchor="middle" font-family="'JetBrains Mono', 'Consolas', 'Menlo', monospace" font-size="12" font-weight="700" fill="#1E293B">DeliveryWorker</text>
+  <text x="736" y="436" text-anchor="middle" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#475569">文件导出 · 幂等 HTTP</text>
+</svg>
