@@ -1,4 +1,4 @@
-# AgentOS
+# langgraph-tx
 
 基于 LangGraph 的多智能体并发状态管理与增量恢复运行时。
 
@@ -15,9 +15,9 @@
 
 在这样的时间比例下，现有方案各有局限：原生 LangGraph 的默认通道在同一超步并发写同一字段时会直接抛出 `InvalidUpdateError` 中断，改用 Reducer 后若遇到业务约束违例也只能整批撤回；传统悲观锁（2PL）在推理期全程持锁，使并发退化为串行；朴素乐观控制（Naive-OCC）则在检测到版本变动后丢弃前期全部工具查询与推理上下文，从头重跑。
 
-AgentOS 以非侵入式扩展包形式接入 LangGraph 节点与 `ToolNode`：节点在锁外基于隔离快照并行推理，写操作先暂存在私有区域；进入提交临界区后，系统核对读写版本，能自动合并的修改直接合并并通过业务约束落盘；发生无法合并的冲突时，仅保留仍然有效的工具缓存和对话前缀，由大模型局部调整失效的决策，必要时通过短期独占租约兜底收敛。
+langgraph-tx 以非侵入式扩展包形式接入 LangGraph 节点与 `ToolNode`：节点在锁外基于隔离快照并行推理，写操作先暂存在私有区域；进入提交临界区后，系统核对读写版本，能自动合并的修改直接合并并通过业务约束落盘；发生无法合并的冲突时，仅保留仍然有效的工具缓存和对话前缀，由大模型局部调整失效的决策，必要时通过短期独占租约兜底收敛。
 
-![AgentOS 分层架构](docs/figures/architecture.svg)
+![langgraph-tx 分层架构](docs/figures/architecture.svg)
 
 ## 核心实测结果
 
@@ -89,7 +89,7 @@ New-Item -ItemType Directory -Force -Path data/runs | Out-Null
 ## 仓库结构
 
 ```text
-AgentOS/
+langgraph-tx/
 ├── src/agentos/                  # 核心运行时（10 个模块）
 │   ├── models.py                 # JSON 状态校验、快照与提交结果模型
 │   ├── tracker.py                # 隔离快照与读写集/键集合版本追踪

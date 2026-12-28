@@ -51,7 +51,7 @@
 
   <!-- ==================== LAYER 3: Commit & Recovery Layer ==================== -->
   <rect x="24" y="236" width="832" height="96" rx="2" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
-  <text x="40" y="256" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569">提交协调与局部恢复层（AgentOS 核心）</text>
+  <text x="40" y="256" font-family="'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#475569">提交协调与局部恢复层（langgraph-tx 核心）</text>
 
   <!-- Left column (x=40..572): CommitCoordinator -->
   <rect x="40" y="264" width="532" height="56" rx="2" fill="#F2F7F4" stroke="#2C5E4F" stroke-width="1.2"/>

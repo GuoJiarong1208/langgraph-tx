@@ -4,7 +4,7 @@
 
 ### 运行时分层架构
 
-![AgentOS 分层架构](figures/architecture.svg)
+![langgraph-tx 分层架构](figures/architecture.svg)
 
 ### 模块组成
 
@@ -195,7 +195,7 @@ def allocation_limit(state):
 
 ## 6. 工具暂存与外部交付
 
-为避免冲突分支在回滚前污染外部文件或远端服务，AgentOS 将外部写操作拆分为“事务内暂存、事务外顺序交付”两个阶段。
+为避免冲突分支在回滚前污染外部文件或远端服务，langgraph-tx 将外部写操作拆分为“事务内暂存、事务外顺序交付”两个阶段。
 
 ### 6.1 `ToolStagingProxy`
 
