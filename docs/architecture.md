@@ -8,7 +8,7 @@
 
 ### 模块组成
 
-核心代码位于 `src/agentos/`（10 个模块、1,989 行），公开 API 统一从 `agentos` 导出（`src/agentos/__init__.py`）：
+核心代码位于 `src/agentos/`（10 个模块、1,992 行），公开 API 统一从 `agentos` 导出（`src/agentos/__init__.py`）：
 
 | 模块 | 行数 | 职责与核心类型 |
 | --- | ---: | --- |
@@ -21,7 +21,7 @@
 | `tools.py` | 233 | `ToolStagingProxy`、`ReadTool`、`WriteTool`、`file_export`、`python_validator`、`apply_json_changes`、`merge_json`、`merge_python` |
 | `delivery.py` | 300 | 后台交付执行器 `DeliveryWorker`，以及面向受控远端服务的 `HTTPService`、`HTTPDestination` |
 | `langgraph.py` | 68 | `@concurrent_node` 装饰器，将并发提交与恢复机制接入 LangGraph 异步节点 |
-| `__init__.py` | 78 | 包级导出入口 |
+| `__init__.py` | 81 | 包级导出入口与作者元数据 |
 
 ### 为何采用快照代理而非重写 `BaseChannel`
 

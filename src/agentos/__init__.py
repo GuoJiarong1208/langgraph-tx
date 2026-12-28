@@ -1,5 +1,8 @@
 """Versioned shared state for concurrent LangGraph nodes."""
 
+__team__ = "未闻队名"
+__author__ = "熊雅琪 (241850114), 程心妍 (241850152), 崔可喻 (241830176), 郭佳荣 (241276030)"
+
 from .coordinator import CommitCoordinator, Constraint, Merger
 from .delivery import Delivery, DeliveryWorker, HTTPDestination, HTTPService
 from .langgraph import concurrent_node

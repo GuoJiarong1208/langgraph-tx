@@ -8,6 +8,12 @@ version = "0.1.0"
 description = "Versioned shared state, deterministic merging, and bounded local recovery for concurrent LangGraph agents"
 readme = "README.md"
 license = { file = "LICENSE" }
+authors = [
+    { name = "熊雅琪 (241850114, 未闻队名)" },
+    { name = "程心妍 (241850152, 未闻队名)" },
+    { name = "崔可喻 (241830176, 未闻队名)" },
+    { name = "郭佳荣 (241276030, 未闻队名)" },
+]
 requires-python = ">=3.11"
 dependencies = ["langgraph==1.2.22", "aiosqlite>=0.20,<1"]
 

@@ -23,17 +23,7 @@ AgentOS 以非侵入式扩展包形式接入 LangGraph 节点与 `ToolNode`：�
 
 以下结果提取自 [data/results/](data/results/) 正式存档（`langgraph==1.2.22`，真实模型场景统一使用 `DeepSeek-V4.1-Flash-1017`；完整统计、消融实验与显著性检验见 [docs/evaluation.md](docs/evaluation.md)）：
 
-| 场景 | 策略 | 图中断 / 状态违约 | 完成率 | 整批中位耗时 | 主要成本与指标 |
-| --- | --- | --- | ---: | ---: | --- |
-| **零售双仓库存规划**<br>UCI Online Retail II，`N=8`，20 窗 | 原生默认通道 | 20/20 中断 | 0.0% | 1.94 s | 同超步并发写触发异常 |
-| | 原生 Reducer | 0 / 0 | 0.0% | 1.95 s | 20/20 整窗约束拒绝 |
-| | 悲观锁 2PL | 0 / 0 | 100.0% | 13.57 s | 160 次查询 · 41,112 Token |
-| | 整轮重跑（Naive-OCC） | 0 / 0 | 100.0% | 13.49 s | 520 次查询 · 134,084 Token |
-| | **AgentOS 完整方案** | **0 / 0** | **98.1%** | **5.69 s** | **160 次查询（-69.2%）· 72,388 Token（-46.0%）** |
-| **Python 代码冲突修复**<br>GitGoodBench Lite，24 恢复配对 | 整文件再生 | 0 / 0 | 29.2% | 30.09 s | 399,542 输入 Token · 16.7% AST 一致 |
-| | **AgentOS 完整方案** | **0 / 0** | **83.3%** | **20.54 s** | **22,498 输入 Token（÷17.8）· 50.0% AST 一致** |
-| **主备分配微基准**<br>合成负载 `delay=0.5s`，`N=8` | 2PL / 整轮重跑 | 0 / 0 | 100% / 62.5% | 4.30 / 2.88 s | 吞吐 1.86 / 1.73 agents/s |
-| | **AgentOS 完整方案** | **0 / 0** | **99.4%** | **0.81 s** | **吞吐 9.53 agents/s（5.3× vs 2PL）** |
+![核心实测结果（三线表）](docs/figures/results-table.svg)
 
 ## 快速开始
 
@@ -98,21 +88,43 @@ New-Item -ItemType Directory -Force -Path data/runs | Out-Null
 
 ## 仓库结构
 
-| 路径 | 说明 |
-| --- | --- |
-| `src/agentos/models.py`、`tracker.py` | JSON 状态类型校验、隔离快照与读写集/键集合版本追踪 |
-| `src/agentos/coordinator.py`、`store.py` | 乐观提交协调器、提交指标、内存锁与 SQLite WAL 存储及租约等待 |
-| `src/agentos/mergers.py` | 配额、JSON 路径、Python AST 三类确定性合并器与数值约束 |
-| `src/agentos/recovery.py`、`langgraph.py` | `RecoveryPolicy`、局部修补与独占租约兜底、`@concurrent_node` 接入 |
-| `src/agentos/tools.py`、`delivery.py` | `ToolStagingProxy`、`python_validator`、`DeliveryWorker` 顺序文件导出与幂等 HTTP |
-| `benchmarks/` | 三组评测脚本（`contention.py`、`retail.py`、`python_replay.py`）、模型调用封装与配对统计 |
-| `data/` | 正式实验结果存档（`results/`）、数据下载脚本（`download.py`）与 [数据索引](data/README.md) |
-| `docs/` | [系统架构与实现细节](docs/architecture.md)、[实证实验研究](docs/evaluation.md) |
-| `report/` | [项目设计与实现报告](report/项目设计与实现报告.md)、[项目汇报幻灯片](report/未闻队名_项目汇报.pptx) |
+```text
+AgentOS/
+├── src/agentos/                  # 核心运行时（10 个模块）
+│   ├── models.py                 # JSON 状态校验、快照与提交结果模型
+│   ├── tracker.py                # 隔离快照与读写集/键集合版本追踪
+│   ├── coordinator.py            # 乐观提交协调器与提交指标
+│   ├── store.py                  # 内存锁与 SQLite WAL 五表原子存储
+│   ├── mergers.py                # 配额、JSON 路径、Python AST 合并器与约束
+│   ├── recovery.py               # 局部增量修补、上下文过滤与独占租约兜底
+│   ├── tools.py                  # 工具暂存代理与 Python 回归校验器
+│   ├── delivery.py               # 后台顺序文件导出与幂等 HTTP 交付
+│   ├── langgraph.py              # @concurrent_node 装饰器接入
+│   └── __init__.py               # 公开 API 导出
+├── benchmarks/                   # 评测基准、模型调用层与配对统计
+│   ├── contention.py             # 场景①：共享配额与主备分配微基准
+│   ├── retail.py                 # 场景②：UCI Online Retail II 双仓库存规划
+│   ├── python_replay.py          # 场景③：GitGoodBench Lite 代码冲突修复
+│   ├── model.py                  # 统一模型调用与请求预算控制
+│   └── stats.py                  # 描述统计与 Wilcoxon / McNemar / Holm 检验
+├── data/
+│   ├── results/                  # 正式实验存档（contention / retail / python）
+│   ├── download.py               # 公开数据集下载与 SHA-256 校验脚本
+│   └── README.md                 # 数据索引与来源说明
+├── docs/
+│   ├── architecture.md           # 系统架构与实现细节
+│   ├── evaluation.md             # 实证实验研究
+│   └── figures/                  # 架构图、实验图与三线表矢量图
+├── report/
+│   ├── 项目设计与实现报告.md     # 课程项目总报告与小组分工
+│   └── 未闻队名_项目汇报.pptx    # 项目汇报幻灯片
+├── pyproject.toml                # 包配置与依赖声明
+└── LICENSE                       # MIT License
+```
 
 ## 团队与数据引用
 
-由**熊雅琪、程心妍、郭佳荣、崔可喻**共同完成，详细分工见 [项目设计与实现报告](report/项目设计与实现报告.md#5-小组分工)。
+由**未闻队名**（熊雅琪 `241850114`、程心妍 `241850152`、崔可喻 `241830176`、郭佳荣 `241276030`）共同完成，详细分工见 [项目设计与实现报告](report/项目设计与实现报告.md#5-小组分工)。
 
 公开数据集来源：
 - Chen, D. (2012). *Online Retail II*. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D
